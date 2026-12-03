@@ -4,28 +4,28 @@ import os
 import pytest
 from starlette.testclient import TestClient
 
-from cockpit.executors import BatchExecutor
-from cockpit.main import build_context, create_app
-from cockpit.settings import load_settings
-from cockpit.store import SqliteStore
+from nf_sluice.executors import BatchExecutor
+from nf_sluice.main import build_context, create_app
+from nf_sluice.settings import load_settings
+from nf_sluice.store import SqliteStore
 
 CLOUD_ENV = {
-    "COCKPIT_MODE": "cloud", "COCKPIT_GCP_PROJECT": "p1", "COCKPIT_GCP_REGION": "europe-west4",
-    "COCKPIT_WORK_DIR": "gs://b/work", "COCKPIT_RUNS_URI": "gs://b/cockpit/runs", "COCKPIT_STAGING_URI": "gs://b/cockpit",
-    "COCKPIT_HEAD_IMAGE": "europe-west4-docker.pkg.dev/p1/cockpit/head:latest",
-    "COCKPIT_INGEST_URL": "https://cockpit-ingest-123.europe-west4.run.app",
-    "COCKPIT_HEAD_SERVICE_ACCOUNT": "head@p1.iam.gserviceaccount.com", "COCKPIT_SCM_SECRET": "gh-token",
-    "COCKPIT_STORAGE_ROOTS": "gs://seq/",
+    "SLUICE_MODE": "cloud", "SLUICE_GCP_PROJECT": "p1", "SLUICE_GCP_REGION": "europe-west4",
+    "SLUICE_WORK_DIR": "gs://b/work", "SLUICE_RUNS_URI": "gs://b/sluice/runs", "SLUICE_STAGING_URI": "gs://b/sluice",
+    "SLUICE_HEAD_IMAGE": "europe-west4-docker.pkg.dev/p1/sluice/head:latest",
+    "SLUICE_INGEST_URL": "https://sluice-ingest-123.europe-west4.run.app",
+    "SLUICE_HEAD_SERVICE_ACCOUNT": "head@p1.iam.gserviceaccount.com", "SLUICE_SCM_SECRET": "gh-token",
+    "SLUICE_STORAGE_ROOTS": "gs://seq/",
 }
 
 
 @pytest.fixture
 def cloud(tmp_path, monkeypatch):
-    for k, v in {**CLOUD_ENV, "COCKPIT_DATA_DIR": str(tmp_path), "COCKPIT_ENV_FILE": "/nonexistent"}.items():
+    for k, v in {**CLOUD_ENV, "SLUICE_DATA_DIR": str(tmp_path), "SLUICE_ENV_FILE": "/nonexistent"}.items():
         monkeypatch.setenv(k, v)
 
     def make(role):
-        monkeypatch.setenv("COCKPIT_SERVICE_ROLE", role)
+        monkeypatch.setenv("SLUICE_SERVICE_ROLE", role)
         s = load_settings()
         return build_context(s, SqliteStore(tmp_path / f"{role}.db"))
     return make
@@ -64,22 +64,22 @@ def test_batch_head_job_request(cloud):
     run = ctx.engine.create_run({**ctx.store.get("pipelines", "p")}, params={"input": "gs://seq/s.csv"}, user="a@lab.org")
     assert ctx.engine.dispatch() == [run["id"]]
     url, params, body = fake.calls[0]
-    assert url.endswith("/projects/p1/locations/europe-west4/jobs") and params["job_id"] == f"cockpit-{run['id']}"
+    assert url.endswith("/projects/p1/locations/europe-west4/jobs") and params["job_id"] == f"sluice-{run['id']}"
     spec = body["taskGroups"][0]["taskSpec"]
     env = spec["runnables"][0]["environment"]
-    assert env["variables"]["COCKPIT_INGEST_URL"] == CLOUD_ENV["COCKPIT_INGEST_URL"]
-    assert env["variables"]["COCKPIT_ID_TOKEN"] == "1"
-    assert env["secretVariables"]["COCKPIT_SCM_TOKEN"] == "projects/p1/secrets/gh-token/versions/latest"
+    assert env["variables"]["SLUICE_INGEST_URL"] == CLOUD_ENV["SLUICE_INGEST_URL"]
+    assert env["variables"]["SLUICE_ID_TOKEN"] == "1"
+    assert env["secretVariables"]["SLUICE_SCM_TOKEN"] == "projects/p1/secrets/gh-token/versions/latest"
     assert body["allocationPolicy"]["instances"][0]["policy"]["provisioningModel"] == "STANDARD"
-    assert body["allocationPolicy"]["serviceAccount"]["email"] == CLOUD_ENV["COCKPIT_HEAD_SERVICE_ACCOUNT"]
+    assert body["allocationPolicy"]["serviceAccount"]["email"] == CLOUD_ENV["SLUICE_HEAD_SERVICE_ACCOUNT"]
     assert ctx.store.get("runs", run["id"])["status"] == "starting"
 
     bundle = ctx.engine.bundle(ctx.store.get("runs", run["id"]))
     assert bundle["env"]["NXF_CLOUDCACHE_PATH"].startswith("gs://b/work")
-    assert bundle["runs_uri"] == f"gs://b/cockpit/runs/{run['id']}"
+    assert bundle["runs_uri"] == f"gs://b/sluice/runs/{run['id']}"
     cfg = bundle["config"]
     assert "process.executor = 'google-batch'" in cfg and "google.location = 'europe-west4'" in cfg
-    assert f"'cockpit-run': '{run['id']}'" in cfg and "'cockpit-user': 'a'" in cfg
+    assert f"'sluice-run': '{run['id']}'" in cfg and "'sluice-user': 'a'" in cfg
 
 
 def test_gcs_event_feeds_trigger(cloud):

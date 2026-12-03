@@ -108,64 +108,64 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    _load_dotenv(Path(os.environ.get("COCKPIT_ENV_FILE", ".env")))
-    mode = _env("COCKPIT_MODE", "local").lower()
+    _load_dotenv(Path(os.environ.get("SLUICE_ENV_FILE", ".env")))
+    mode = _env("SLUICE_MODE", "local").lower()
     cloud = mode == "cloud"
-    port = int(os.environ.get("PORT") or _env("COCKPIT_PORT", "8080"))
-    data_dir = Path(_env("COCKPIT_DATA_DIR", "/tmp/cockpit" if cloud else "./data")).expanduser().resolve()
-    executor = _env("COCKPIT_EXECUTOR", "google-batch")
-    roots = _list("COCKPIT_STORAGE_ROOTS")
+    port = int(os.environ.get("PORT") or _env("SLUICE_PORT", "8080"))
+    data_dir = Path(_env("SLUICE_DATA_DIR", "/tmp/sluice" if cloud else "./data")).expanduser().resolve()
+    executor = _env("SLUICE_EXECUTOR", "google-batch")
+    roots = _list("SLUICE_STORAGE_ROOTS")
     if not roots and not cloud:
         roots = [str(Path.cwd())]
-    runs_uri = _env("COCKPIT_RUNS_URI", "" if cloud else str(data_dir / "runs"))
+    runs_uri = _env("SLUICE_RUNS_URI", "" if cloud else str(data_dir / "runs"))
     s = Settings(
         mode=mode,
-        role=_env("COCKPIT_SERVICE_ROLE", "all").lower(),
-        store=_env("COCKPIT_STORE", "firestore" if cloud else "sqlite").lower(),
-        firestore_db=_env("COCKPIT_FIRESTORE_DB", "(default)"),
+        role=_env("SLUICE_SERVICE_ROLE", "all").lower(),
+        store=_env("SLUICE_STORE", "firestore" if cloud else "sqlite").lower(),
+        firestore_db=_env("SLUICE_FIRESTORE_DB", "(default)"),
         data_dir=data_dir,
-        host=_env("COCKPIT_HOST", "0.0.0.0" if cloud else "127.0.0.1"),
+        host=_env("SLUICE_HOST", "0.0.0.0" if cloud else "127.0.0.1"),
         port=port,
-        ingest_url=_env("COCKPIT_INGEST_URL", f"http://127.0.0.1:{port}").rstrip("/"),
-        auth=_env("COCKPIT_AUTH", "iap" if cloud else "none").lower(),
-        iap_audience=_env("COCKPIT_IAP_AUDIENCE"),
-        admins=[a.lower() for a in _list("COCKPIT_ADMINS")],
-        default_role=_env("COCKPIT_DEFAULT_ROLE", "viewer"),
-        allowed_domains=[d.lower() for d in _list("COCKPIT_ALLOWED_DOMAINS")],
-        nextflow_bin=_env("COCKPIT_NEXTFLOW_BIN", "nextflow"),
-        nxf_ver=_env("COCKPIT_NXF_VER"),
+        ingest_url=_env("SLUICE_INGEST_URL", f"http://127.0.0.1:{port}").rstrip("/"),
+        auth=_env("SLUICE_AUTH", "iap" if cloud else "none").lower(),
+        iap_audience=_env("SLUICE_IAP_AUDIENCE"),
+        admins=[a.lower() for a in _list("SLUICE_ADMINS")],
+        default_role=_env("SLUICE_DEFAULT_ROLE", "viewer"),
+        allowed_domains=[d.lower() for d in _list("SLUICE_ALLOWED_DOMAINS")],
+        nextflow_bin=_env("SLUICE_NEXTFLOW_BIN", "nextflow"),
+        nxf_ver=_env("SLUICE_NXF_VER"),
         executor=executor,
-        gcp_project=_env("COCKPIT_GCP_PROJECT", os.environ.get("GOOGLE_CLOUD_PROJECT", "")),
-        gcp_region=_env("COCKPIT_GCP_REGION", "europe-west1"),
-        work_dir=_env("COCKPIT_WORK_DIR"),
-        cache_uri=_env("COCKPIT_CACHE_URI"),
+        gcp_project=_env("SLUICE_GCP_PROJECT", os.environ.get("GOOGLE_CLOUD_PROJECT", "")),
+        gcp_region=_env("SLUICE_GCP_REGION", "europe-west1"),
+        work_dir=_env("SLUICE_WORK_DIR"),
+        cache_uri=_env("SLUICE_CACHE_URI"),
         runs_uri=runs_uri.rstrip("/"),
-        spot=_bool("COCKPIT_SPOT", True),
-        batch_network=_env("COCKPIT_BATCH_NETWORK"),
-        batch_subnet=_env("COCKPIT_BATCH_SUBNETWORK"),
-        batch_service_account=_env("COCKPIT_BATCH_SERVICE_ACCOUNT"),
-        head_image=_env("COCKPIT_HEAD_IMAGE"),
-        head_machine_type=_env("COCKPIT_HEAD_MACHINE_TYPE", "e2-standard-2"),
-        head_service_account=_env("COCKPIT_HEAD_SERVICE_ACCOUNT"),
-        scm_secret=_env("COCKPIT_SCM_SECRET"),
-        extra_nextflow_config=_env("COCKPIT_EXTRA_CONFIG"),
+        spot=_bool("SLUICE_SPOT", True),
+        batch_network=_env("SLUICE_BATCH_NETWORK"),
+        batch_subnet=_env("SLUICE_BATCH_SUBNETWORK"),
+        batch_service_account=_env("SLUICE_BATCH_SERVICE_ACCOUNT"),
+        head_image=_env("SLUICE_HEAD_IMAGE"),
+        head_machine_type=_env("SLUICE_HEAD_MACHINE_TYPE", "e2-standard-2"),
+        head_service_account=_env("SLUICE_HEAD_SERVICE_ACCOUNT"),
+        scm_secret=_env("SLUICE_SCM_SECRET"),
+        extra_nextflow_config=_env("SLUICE_EXTRA_CONFIG"),
         storage_roots=roots,
-        staging_uri=_env("COCKPIT_STAGING_URI", "" if cloud else str(data_dir / "staging")).rstrip("/"),
-        max_concurrent_runs=int(_env("COCKPIT_MAX_CONCURRENT_RUNS", "6")),
+        staging_uri=_env("SLUICE_STAGING_URI", "" if cloud else str(data_dir / "staging")).rstrip("/"),
+        max_concurrent_runs=int(_env("SLUICE_MAX_CONCURRENT_RUNS", "6")),
         # Defaults approximate N2 on-demand list prices; set your region's prices.
-        price_vcpu_hour=float(_env("COCKPIT_PRICE_VCPU_HOUR", "0.0316")),
-        price_gb_hour=float(_env("COCKPIT_PRICE_GB_HOUR", "0.0042")),
-        spot_factor=float(_env("COCKPIT_SPOT_FACTOR", "0.35")),
-        billing_table=_env("COCKPIT_BILLING_TABLE"),
-        trigger_poll_seconds=int(_env("COCKPIT_TRIGGER_POLL_SECONDS", "60")),
-        tick_seconds=int(_env("COCKPIT_TICK_SECONDS", "15")),
-        public_url=_env("COCKPIT_PUBLIC_URL", "" if cloud else f"http://127.0.0.1:{port}").rstrip("/"),
-        smtp_host=_env("COCKPIT_SMTP_HOST"),
-        smtp_port=int(_env("COCKPIT_SMTP_PORT", "587")),
-        smtp_user=_env("COCKPIT_SMTP_USER"),
-        smtp_password=_env("COCKPIT_SMTP_PASSWORD"),
-        smtp_from=_env("COCKPIT_SMTP_FROM"),
-        smtp_tls=_bool("COCKPIT_SMTP_TLS", True),
+        price_vcpu_hour=float(_env("SLUICE_PRICE_VCPU_HOUR", "0.0316")),
+        price_gb_hour=float(_env("SLUICE_PRICE_GB_HOUR", "0.0042")),
+        spot_factor=float(_env("SLUICE_SPOT_FACTOR", "0.35")),
+        billing_table=_env("SLUICE_BILLING_TABLE"),
+        trigger_poll_seconds=int(_env("SLUICE_TRIGGER_POLL_SECONDS", "60")),
+        tick_seconds=int(_env("SLUICE_TICK_SECONDS", "15")),
+        public_url=_env("SLUICE_PUBLIC_URL", "" if cloud else f"http://127.0.0.1:{port}").rstrip("/"),
+        smtp_host=_env("SLUICE_SMTP_HOST"),
+        smtp_port=int(_env("SLUICE_SMTP_PORT", "587")),
+        smtp_user=_env("SLUICE_SMTP_USER"),
+        smtp_password=_env("SLUICE_SMTP_PASSWORD"),
+        smtp_from=_env("SLUICE_SMTP_FROM"),
+        smtp_tls=_bool("SLUICE_SMTP_TLS", True),
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.repos_dir.mkdir(parents=True, exist_ok=True)
@@ -174,9 +174,9 @@ def load_settings() -> Settings:
     if s.staging_uri and not s.staging_uri.startswith("gs://"):
         Path(s.staging_uri).mkdir(parents=True, exist_ok=True)
     if cloud:
-        missing = [n for n, v in [("COCKPIT_GCP_PROJECT", s.gcp_project), ("COCKPIT_WORK_DIR", s.work_dir),
-                                  ("COCKPIT_RUNS_URI", s.runs_uri), ("COCKPIT_HEAD_IMAGE", s.head_image),
-                                  ("COCKPIT_INGEST_URL", os.environ.get("COCKPIT_INGEST_URL"))] if not v]
+        missing = [n for n, v in [("SLUICE_GCP_PROJECT", s.gcp_project), ("SLUICE_WORK_DIR", s.work_dir),
+                                  ("SLUICE_RUNS_URI", s.runs_uri), ("SLUICE_HEAD_IMAGE", s.head_image),
+                                  ("SLUICE_INGEST_URL", os.environ.get("SLUICE_INGEST_URL"))] if not v]
         if missing:
             raise RuntimeError(f"Cloud mode needs: {', '.join(missing)}")
     return s

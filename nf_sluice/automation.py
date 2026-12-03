@@ -180,7 +180,7 @@ class Automation:
             sheet_extra.update(trig.get("samplesheet_extra") or {})
             csv_text = to_csv(sheet["rows"], sheet_extra, columns)
             if not self.s.staging_uri:
-                raise RuntimeError("COCKPIT_STAGING_URI must be set to write samplesheets")
+                raise RuntimeError("SLUICE_STAGING_URI must be set to write samplesheets")
             dest = f"{self.s.staging_uri}/samplesheets/trigger-{trig['id']}-{int(time.time())}.csv"
             self.storage.write_text(dest, csv_text)
             params[trig.get("input_param") or "input"] = dest

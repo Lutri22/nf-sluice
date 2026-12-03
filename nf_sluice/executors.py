@@ -2,7 +2,7 @@
 
 LocalExecutor – a detached subprocess (laptop / VM). Survives app restarts.
 BatchExecutor – one Google Batch job per run (Cloud Run mode, no VM needed).
-Both run cockpit/headjob.py, so behaviour is identical apart from placement.
+Both run nf_sluice/headjob.py, so behaviour is identical apart from placement.
 """
 from __future__ import annotations
 
@@ -33,13 +33,13 @@ class LocalExecutor:
         log_dir.mkdir(parents=True, exist_ok=True)
         env = {
             **os.environ,
-            "COCKPIT_RUN_ID": run["id"],
-            "COCKPIT_RUN_TOKEN": run["token"],
-            "COCKPIT_INGEST_URL": self.s.ingest_url,
-            "COCKPIT_NEXTFLOW_BIN": self.s.nextflow_bin,
-            "COCKPIT_HEAD_DIR": str(self.s.data_dir / "launch"),
-            "COCKPIT_LAUNCH_KEY": run["lineage"],
-            "COCKPIT_ID_TOKEN": "0",
+            "SLUICE_RUN_ID": run["id"],
+            "SLUICE_RUN_TOKEN": run["token"],
+            "SLUICE_INGEST_URL": self.s.ingest_url,
+            "SLUICE_NEXTFLOW_BIN": self.s.nextflow_bin,
+            "SLUICE_HEAD_DIR": str(self.s.data_dir / "launch"),
+            "SLUICE_LAUNCH_KEY": run["lineage"],
+            "SLUICE_ID_TOKEN": "0",
             "PYTHONUNBUFFERED": "1",
         }
         head = Path(__file__).with_name("headjob.py")
@@ -94,7 +94,7 @@ class BatchExecutor:  # pragma: no cover - needs GCP
         return self._session
 
     def job_id(self, run: dict) -> str:
-        return re.sub(r"[^a-z0-9-]", "-", f"cockpit-{run['id']}".lower())[:63]
+        return re.sub(r"[^a-z0-9-]", "-", f"sluice-{run['id']}".lower())[:63]
 
     def _parent(self) -> str:
         return f"projects/{self.s.gcp_project}/locations/{self.s.gcp_region}"
@@ -102,11 +102,11 @@ class BatchExecutor:  # pragma: no cover - needs GCP
     def submit(self, run: dict) -> dict:
         s = self.s
         env = {
-            "COCKPIT_RUN_ID": run["id"],
-            "COCKPIT_RUN_TOKEN": run["token"],
-            "COCKPIT_INGEST_URL": s.ingest_url,
-            "COCKPIT_ID_TOKEN": "1",
-            "NXF_OPTS": os.environ.get("COCKPIT_HEAD_NXF_OPTS", "-Xms1g -Xmx3g"),
+            "SLUICE_RUN_ID": run["id"],
+            "SLUICE_RUN_TOKEN": run["token"],
+            "SLUICE_INGEST_URL": s.ingest_url,
+            "SLUICE_ID_TOKEN": "1",
+            "NXF_OPTS": os.environ.get("SLUICE_HEAD_NXF_OPTS", "-Xms1g -Xmx3g"),
         }
         if s.nxf_ver:
             env["NXF_VER"] = s.nxf_ver
@@ -114,7 +114,7 @@ class BatchExecutor:  # pragma: no cover - needs GCP
         if s.scm_secret:
             secret = s.scm_secret if s.scm_secret.startswith("projects/") else \
                 f"projects/{s.gcp_project}/secrets/{s.scm_secret}/versions/latest"
-            environment["secretVariables"] = {"COCKPIT_SCM_TOKEN": secret}
+            environment["secretVariables"] = {"SLUICE_SCM_TOKEN": secret}
         instance = {"policy": {"machineType": s.head_machine_type, "provisioningModel": "STANDARD"}}
         alloc: dict = {"instances": [instance]}
         if s.head_service_account:
@@ -133,11 +133,11 @@ class BatchExecutor:  # pragma: no cover - needs GCP
                     "runnables": [{"container": {"imageUri": s.head_image}, "environment": environment}],
                     "computeResource": {"cpuMilli": 2000, "memoryMib": 4096},
                     "maxRetryCount": 0,
-                    "maxRunDuration": os.environ.get("COCKPIT_HEAD_MAX_RUN", "604800s"),
+                    "maxRunDuration": os.environ.get("SLUICE_HEAD_MAX_RUN", "604800s"),
                 },
             }],
             "allocationPolicy": alloc,
-            "labels": {"cockpit-run": run["id"], "cockpit-role": "head"},
+            "labels": {"sluice-run": run["id"], "sluice-role": "head"},
             "logsPolicy": {"destination": "CLOUD_LOGGING"},
         }
         r = self.session.post(f"{self.API}/{self._parent()}/jobs", params={"job_id": self.job_id(run)}, json=body)

@@ -3,11 +3,11 @@
 
 The same script runs in both modes:
 
-* local mode – started by nf-cockpit as a subprocess on the laptop / VM;
+* local mode – started by nf-sluice as a subprocess on the laptop / VM;
 * cloud mode – the command of a Google Batch "head" job (see Dockerfile.head),
   so no VM has to stay up while a pipeline runs.
 
-It fetches the launch bundle from nf-cockpit, runs ``nextflow run`` with a
+It fetches the launch bundle from nf-sluice, runs ``nextflow run`` with a
 local weblog forwarder (which batches events and adds a Google ID token), keeps
 logs synced to the run folder, polls for cancel requests, uploads reports and
 reports the exit code.
@@ -28,20 +28,20 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUN_ID = os.environ.get("COCKPIT_RUN_ID", "")
-TOKEN = os.environ.get("COCKPIT_RUN_TOKEN", "")
-INGEST = os.environ.get("COCKPIT_INGEST_URL", "http://127.0.0.1:8080").rstrip("/")
-USE_ID_TOKEN = os.environ.get("COCKPIT_ID_TOKEN", "0") == "1"
-NEXTFLOW = os.environ.get("COCKPIT_NEXTFLOW_BIN", "nextflow")
+RUN_ID = os.environ.get("SLUICE_RUN_ID", "")
+TOKEN = os.environ.get("SLUICE_RUN_TOKEN", "")
+INGEST = os.environ.get("SLUICE_INGEST_URL", "http://127.0.0.1:8080").rstrip("/")
+USE_ID_TOKEN = os.environ.get("SLUICE_ID_TOKEN", "0") == "1"
+NEXTFLOW = os.environ.get("SLUICE_NEXTFLOW_BIN", "nextflow")
 # Local mode reuses one launch dir per lineage so `-resume` finds Nextflow's cache;
 # cloud mode relies on NXF_CLOUDCACHE_PATH instead.
-WORK = Path(os.environ.get("COCKPIT_HEAD_DIR", "/tmp/cockpit-head")) / (os.environ.get("COCKPIT_LAUNCH_KEY") or RUN_ID)
+WORK = Path(os.environ.get("SLUICE_HEAD_DIR", "/tmp/sluice-head")) / (os.environ.get("SLUICE_LAUNCH_KEY") or RUN_ID)
 METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default"
 BASE = f"{INGEST}/internal/head/{RUN_ID}/{TOKEN}"
 
 
 def log(msg: str) -> None:
-    print(f"[cockpit-head] {time.strftime('%H:%M:%S')} {msg}", flush=True)
+    print(f"[sluice-head] {time.strftime('%H:%M:%S')} {msg}", flush=True)
 
 
 # -- Google credentials from the metadata server ---------------------------------
@@ -163,9 +163,9 @@ def main() -> int:
     bundle = api("/bundle")
     runs_dir = bundle["runs_uri"]
     (WORK / "params.json").write_text(json.dumps(bundle["params"], indent=2))
-    (WORK / "cockpit.config").write_text(bundle["config"])
+    (WORK / "sluice.config").write_text(bundle["config"])
     env = {**os.environ, "NXF_ANSI_LOG": "false", **bundle.get("env", {})}
-    scm_token = os.environ.get("COCKPIT_SCM_TOKEN")
+    scm_token = os.environ.get("SLUICE_SCM_TOKEN")
     if scm_token:
         scm = Path.home() / ".nextflow" / "scm"
         scm.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +180,7 @@ def main() -> int:
     forwarder.start()
 
     repo, rev = bundle["repo"], bundle.get("revision") or ""
-    common = ["-params-file", str(WORK / "params.json"), "-c", str(WORK / "cockpit.config")]
+    common = ["-params-file", str(WORK / "params.json"), "-c", str(WORK / "sluice.config")]
     if rev:
         common = ["-r", rev, *common]
     if bundle.get("profile"):

@@ -77,7 +77,7 @@ async function composer(root, pid, q) {
           <div class="field"><div class="f-head"><label for="labels">Labels</label></div><input id="labels" value="${(seed.labels || []).join(", ")}" placeholder="project-x, urgent"><p class="hint">Make runs easy to find later.</p></div>
           <div class="field"><div class="f-head"><label for="xcfg">Extra Nextflow config</label><code class="f-flag">-c</code></div>
             <textarea id="xcfg" placeholder="process { withName: 'STAR_ALIGN' { cpus = 16 } }">${seed.extra_config || ""}</textarea>
-            <p class="hint">Added after nf-cockpit's Google Batch settings and the pipeline's saved config.</p></div>
+            <p class="hint">Added after nf-sluice's Google Batch settings and the pipeline's saved config.</p></div>
           ${cfg.email_notify ? html`<label class="switch"><input type="checkbox" id="notify-me" checked><span></span>Email me when it finishes</label>` : ""}
         </section>
         <section class="form-section when-section" id="sec-_when" data-group="_when"></section>
@@ -119,7 +119,7 @@ async function composer(root, pid, q) {
       previewCron();
     } else if (mode === "trigger") {
       const t = editing && q.trigger ? editing : {};
-      el.innerHTML = String(html`<header><h2>Start when new data arrives</h2><p class="muted">nf-cockpit watches a folder. When new FASTQs land, it builds a samplesheet that follows this pipeline's schema and starts a run.</p></header>
+      el.innerHTML = String(html`<header><h2>Start when new data arrives</h2><p class="muted">nf-sluice watches a folder. When new FASTQs land, it builds a samplesheet that follows this pipeline's schema and starts a run.</p></header>
         <div class="grid-2"><div class="field"><label for="t-name">Name</label><input id="t-name" value="${t.name || `${pipeline.name} on new data`}"></div>
           <div class="field"><label for="t-param">Pass the data as</label><input id="t-param" class="mono" value="${t.input_param || "input"}"></div></div>
         <div class="field"><label for="t-watch">Folder to watch</label><div class="path-input"><span class="pi-icon">${ic("folder", { size: 16 })}</span><input id="t-watch" value="${t.watch_uri || ""}" placeholder="gs://sequencer-output/runs/" spellcheck="false"><button type="button" class="small" id="t-browse">Browse</button></div></div>

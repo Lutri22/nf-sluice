@@ -13,7 +13,7 @@ NICE_GB = [1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 1
 MEM_HEADROOM = 1.25      # suggested memory = peak RSS × this, rounded up to a nice size
 CPU_HEADROOM = 1.15
 MIN_TASKS = 2            # need at least this many finished tasks to suggest anything
-START, END = "// >>> nf-cockpit tuning", "// <<< nf-cockpit tuning"
+START, END = "// >>> nf-sluice tuning", "// <<< nf-sluice tuning"
 
 
 def _pct(values: list[float], p: float) -> float:

@@ -4,11 +4,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from cockpit.cron import Cron, CronError
-from cockpit.dag import match_process, parse_mermaid
-from cockpit.pipelines import parse_profiles, repo_url, validate_params
-from cockpit.samplesheet import pair_fastqs, to_csv
-from cockpit.store import SqliteStore
+from nf_sluice.cron import Cron, CronError
+from nf_sluice.dag import match_process, parse_mermaid
+from nf_sluice.pipelines import parse_profiles, repo_url, validate_params
+from nf_sluice.samplesheet import pair_fastqs, to_csv
+from nf_sluice.store import SqliteStore
 
 
 def test_cron_next_and_timezone():

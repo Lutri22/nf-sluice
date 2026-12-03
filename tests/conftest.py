@@ -40,23 +40,23 @@ def server(tmp_path_factory, demo_repo):
     """A real uvicorn server, so head jobs (subprocesses) can call back over HTTP."""
     import uvicorn
 
-    base = tmp_path_factory.mktemp("cockpit")
+    base = tmp_path_factory.mktemp("sluice")
     bucket = base / "bucket"
     bucket.mkdir()
     port = _free_port()
     os.environ.update({
-        "COCKPIT_ENV_FILE": str(base / "none.env"),
-        "COCKPIT_DATA_DIR": str(base / "data"),
-        "COCKPIT_NEXTFLOW_BIN": str(ROOT / "devtools" / "fake_nextflow.py"),
-        "COCKPIT_STORAGE_ROOTS": str(bucket),
-        "COCKPIT_PORT": str(port),
-        "COCKPIT_INGEST_URL": f"http://127.0.0.1:{port}",
-        "COCKPIT_GCP_PROJECT": "test-project",
-        "COCKPIT_WORK_DIR": str(base / "work"),
-        "COCKPIT_TRIGGER_POLL_SECONDS": "0",
+        "SLUICE_ENV_FILE": str(base / "none.env"),
+        "SLUICE_DATA_DIR": str(base / "data"),
+        "SLUICE_NEXTFLOW_BIN": str(ROOT / "devtools" / "fake_nextflow.py"),
+        "SLUICE_STORAGE_ROOTS": str(bucket),
+        "SLUICE_PORT": str(port),
+        "SLUICE_INGEST_URL": f"http://127.0.0.1:{port}",
+        "SLUICE_GCP_PROJECT": "test-project",
+        "SLUICE_WORK_DIR": str(base / "work"),
+        "SLUICE_TRIGGER_POLL_SECONDS": "0",
         "FAKE_NF_SPEED": "8",
     })
-    from cockpit.main import create_app
+    from nf_sluice.main import create_app
     app = create_app(heartbeat=False)
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     srv = uvicorn.Server(config)

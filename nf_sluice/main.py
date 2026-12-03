@@ -1,6 +1,6 @@
-"""nf-cockpit application factory.
+"""nf-sluice application factory.
 
-    uvicorn cockpit.main:app --host 127.0.0.1 --port 8080
+    uvicorn nf_sluice.main:app --host 127.0.0.1 --port 8080
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .settings import Settings, load_settings
 from .storage import Storage
 from .store import Store, make_store
 
-log = logging.getLogger("cockpit")
+log = logging.getLogger("nf_sluice")
 STATIC = Path(__file__).with_name("static")
 
 
@@ -68,7 +68,7 @@ def create_app(ctx: Context | None = None, *, heartbeat: bool | None = None) -> 
         if task:
             task.cancel()
 
-    app = FastAPI(title="nf-cockpit", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="nf-sluice", version="0.1.0", lifespan=lifespan)
     app.state.ctx = ctx
 
     @app.exception_handler(HTTPException)
@@ -104,7 +104,7 @@ def _lazy_app():
     return create_app()
 
 
-def __getattr__(name):  # `uvicorn cockpit.main:app` builds the app on first access
+def __getattr__(name):  # `uvicorn nf_sluice.main:app` builds the app on first access
     if name == "app":
         globals()["app"] = _lazy_app()
         return globals()["app"]

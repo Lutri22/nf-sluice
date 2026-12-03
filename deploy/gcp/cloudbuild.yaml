@@ -1,7 +1,7 @@
 # Builds both images: the Cloud Run app and the Batch head-job image.
 substitutions:
   _REGION: europe-west1
-  _REPO: cockpit
+  _REPO: sluice
   _NXF_VER: 25.10.0
 steps:
   - name: gcr.io/cloud-builders/docker

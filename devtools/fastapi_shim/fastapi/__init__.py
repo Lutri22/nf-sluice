@@ -1,7 +1,7 @@
 """A *tiny* FastAPI-compatible shim on top of Starlette + Pydantic.
 
 Only for running the test-suite in sandboxes where the real `fastapi` package
-cannot be installed. It implements exactly the subset nf-cockpit uses:
+cannot be installed. It implements exactly the subset nf-sluice uses:
 routers, Depends, Request, pydantic bodies, path/query params, HTTPException.
 Production installs use the real FastAPI from requirements.txt.
 """

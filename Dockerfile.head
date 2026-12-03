@@ -8,5 +8,5 @@ RUN curl -fsSL https://get.nextflow.io | bash && mv nextflow /usr/local/bin/next
     && chmod 755 /usr/local/bin/nextflow && nextflow -version
 # pre-fetch the Google plugin so each run starts faster (optional)
 RUN nextflow plugin install nf-google || echo "plugin prefetch skipped"
-COPY cockpit/headjob.py /opt/cockpit/headjob.py
-ENTRYPOINT ["python3", "/opt/cockpit/headjob.py"]
+COPY nf_sluice/headjob.py /opt/nf-sluice/headjob.py
+ENTRYPOINT ["python3", "/opt/nf-sluice/headjob.py"]

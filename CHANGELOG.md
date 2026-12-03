@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to nf-sluice are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+The first public release.
+
+### Added
+
+- Launch forms built from each pipeline's `nextflow_schema.json`, with release pickers, profiles and parameter presets.
+- A pre-run check of parameters and samplesheets against the pipeline's own JSON schemas, and a samplesheet builder for folders of FASTQs.
+- A live run view with the pipeline graph, timeline, task table, logs and Nextflow's reports, plus resume, run again, and edit and launch.
+- Failure details with exit-code hints, and notifications to Slack, Google Chat and email.
+- Cost estimates per run and process, and right-sizing suggestions that can be saved to the pipeline.
+- Cron schedules and bucket triggers.
+- Google sign-in through IAP, with viewer, operator and admin roles and an audit log.
+- Three ways to run it: locally, on an existing VM, or serverless on Cloud Run and Google Batch.
+- A REST API for everything the UI does.
+
+### Security
+
+- Without sign-in, the app only answers requests addressed to localhost (protection against DNS rebinding). `SLUICE_ALLOWED_HOSTS` adds other names.
+- Cross-origin writes are refused in every mode (protection against CSRF).
+- IAP mode now needs `SLUICE_IAP_AUDIENCE` and checks every token against it. `deploy/gcp/deploy.sh` sets it for you.
+- Pipeline-written HTML reports are served in a sandbox.
+
+[0.1.0]: https://github.com/Lutri22/nf-sluice/releases/tag/v0.1.0

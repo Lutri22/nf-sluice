@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .automation import Automation
 from .engine import Engine
 from .executors import make_executor
+from .security import LOCAL_HOSTS, RequestGuard
 from .settings import Settings, load_settings
 from .storage import Storage
 from .store import Store, make_store
@@ -70,6 +71,9 @@ def create_app(ctx: Context | None = None, *, heartbeat: bool | None = None) -> 
 
     app = FastAPI(title="nf-sluice", version="0.1.0", lifespan=lifespan)
     app.state.ctx = ctx
+    # Without sign-in, only answer requests addressed to localhost (DNS rebinding);
+    # in every mode, refuse cross-origin writes (CSRF). See security.py.
+    app.add_middleware(RequestGuard, allowed_hosts=[*LOCAL_HOSTS, *s.allowed_hosts] if s.auth == "none" else None)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

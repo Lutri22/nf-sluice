@@ -6,8 +6,9 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Lutri22/nf-sluice/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/Lutri22/nf-sluice/actions/workflows/tests.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB.svg">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg">
   <img alt="For Nextflow" src="https://img.shields.io/badge/for-Nextflow-0dc09d.svg">
   <img alt="Google Batch" src="https://img.shields.io/badge/runs%20on-Google%20Batch-4285F4.svg">
 </p>
@@ -31,7 +32,7 @@ It is built for small bioinformatics teams who run Nextflow on Google Batch and 
 
 ## Quick start
 
-Try the whole app in two minutes. The demo uses a simulated Nextflow, so you don't need Java, Docker or a cloud account.
+Try the whole app in two minutes. The demo uses a simulated Nextflow, so you don't need Java, Docker or a cloud account. You need Python 3.11 or newer, Git, and Linux or macOS (on Windows, use WSL).
 
 ```bash
 git clone https://github.com/Lutri22/nf-sluice.git && cd nf-sluice
@@ -103,6 +104,9 @@ Open <http://127.0.0.1:8080>, then:
 
 ## Deployment
 
+> [!NOTE]
+> The VM and serverless deployment scripts are **beta**. If something doesn't work in your project, please [open an issue](https://github.com/Lutri22/nf-sluice/issues).
+
 | | **Local** | **Existing VM** | **Serverless (Google Cloud)** |
 |---|---|---|---|
 | Best for | Trying it out, personal use | Teams already running Nextflow on a VM | Teams who want nothing running between pipelines |
@@ -168,6 +172,8 @@ All settings are `SLUICE_*` environment variables; [`.env.example`](.env.example
 | `SLUICE_SPOT` | Run tasks on spot VMs (head jobs always use standard VMs) |
 | `SLUICE_EXTRA_CONFIG` | Nextflow config appended to every run |
 | `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`) or `iap` |
+| `SLUICE_IAP_AUDIENCE` | Required with `iap`: the audience IAP signs tokens for. `deploy.sh` sets it. |
+| `SLUICE_ALLOWED_HOSTS` | With `none`: extra host names to answer besides `localhost` (see [Security](#security)) |
 | `SLUICE_ADMINS`, `SLUICE_DEFAULT_ROLE` | Bootstrap admins, and the role given to new users |
 | `SLUICE_PRICE_*`, `SLUICE_SPOT_FACTOR` | Inputs for the cost estimate; set them to your region's prices |
 | `SLUICE_HEAD_MACHINE_TYPE`, `SLUICE_HEAD_NXF_OPTS` | Head job size; default `e2-standard-2` with a 3 GB JVM heap |
@@ -202,7 +208,7 @@ pip install -r requirements-dev.txt
 ./nf-sluice.sh test     # unit tests, plus end-to-end runs through a real server and head job
 ```
 
-The tests never contact Google Cloud. [`devtools/fake_nextflow.py`](devtools/fake_nextflow.py) simulates Nextflow's CLI and weblog events, and cloud-mode tests use a fake Batch session. [`devtools/fastapi_shim`](devtools/fastapi_shim) only exists so the tests can run where FastAPI can't be installed; production always uses real FastAPI.
+CI runs the suite on Python 3.11, 3.12 and 3.13 for every push and pull request. The tests never contact Google Cloud. [`devtools/fake_nextflow.py`](devtools/fake_nextflow.py) simulates Nextflow's CLI and weblog events, and cloud-mode tests use a fake Batch session. [`devtools/fastapi_shim`](devtools/fastapi_shim) only exists so the tests can run where FastAPI can't be installed; production always uses real FastAPI.
 
 The README screenshots come from the demo. To refresh them after a UI change, use [`devtools/screenshots`](devtools/screenshots): `seed.py` fills a demo server with runs and automations, and `capture.py` takes the pictures with Playwright.
 
@@ -216,6 +222,8 @@ The README screenshots come from the demo. To refresh them after a UI change, us
 ## Security
 
 With `SLUICE_AUTH=none` (the local default), anyone who can reach the port can launch runs, and runs start paid cloud resources. Keep it bound to `127.0.0.1` and reach it through an SSH tunnel. Use `SLUICE_AUTH=iap` for anything shared.
+
+Without sign-in, nf-sluice only answers requests addressed to `localhost`, so a web page can't reach it through DNS rebinding. In every mode it refuses cross-origin writes, and it serves pipeline-generated HTML reports in a sandbox. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License and trademarks
 

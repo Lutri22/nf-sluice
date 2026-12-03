@@ -326,7 +326,12 @@ def run_file(rid: str, name: str, request: Request, user: User = Depends(viewer)
     if data is None:
         raise HTTPException(404, f"{name} is not available yet; it is uploaded when the run finishes")
     media = "text/html" if name.endswith(".html") else "text/plain"
-    return Response(content=data, media_type=media)
+    # Reports are written by the pipeline run, so treat them as untrusted: a sandboxed
+    # page gets a unique origin and cannot use the app's session or call its API.
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if media == "text/html":
+        headers["Content-Security-Policy"] = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads"
+    return Response(content=data, media_type=media, headers=headers)
 
 
 @router.post("/runs/{rid}/cancel")

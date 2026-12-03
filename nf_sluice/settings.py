@@ -11,7 +11,7 @@ cloud  – Cloud Run. Firestore, each run's Nextflow head process is its own
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -93,6 +93,8 @@ class Settings:
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_tls: bool = True
+    # Extra Host names accepted with SLUICE_AUTH=none (localhost is always allowed)
+    allowed_hosts: list[str] = field(default_factory=list)
 
     @property
     def is_cloud(self) -> bool:
@@ -166,6 +168,7 @@ def load_settings() -> Settings:
         smtp_password=_env("SLUICE_SMTP_PASSWORD"),
         smtp_from=_env("SLUICE_SMTP_FROM"),
         smtp_tls=_bool("SLUICE_SMTP_TLS", True),
+        allowed_hosts=[h.lower() for h in _list("SLUICE_ALLOWED_HOSTS")],
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.repos_dir.mkdir(parents=True, exist_ok=True)
@@ -179,4 +182,7 @@ def load_settings() -> Settings:
                                   ("SLUICE_INGEST_URL", os.environ.get("SLUICE_INGEST_URL"))] if not v]
         if missing:
             raise RuntimeError(f"Cloud mode needs: {', '.join(missing)}")
+    if s.auth == "iap" and s.role in ("all", "ui") and not s.iap_audience:
+        raise RuntimeError("SLUICE_AUTH=iap needs SLUICE_IAP_AUDIENCE, the audience IAP signs its tokens for. "
+                           "For Cloud Run it is /projects/PROJECT_NUMBER/locations/REGION/services/SERVICE_NAME")
     return s

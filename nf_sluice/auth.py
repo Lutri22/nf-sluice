@@ -54,7 +54,9 @@ def resolve_user(request: Request) -> User:
     token = request.headers.get("x-goog-iap-jwt-assertion")
     if not token:
         raise HTTPException(401, "Missing IAP assertion; is the app behind IAP?")
-    email = _verify_iap(token, s.iap_audience or None)
+    if not s.iap_audience:  # load_settings refuses to start without one; never verify without it
+        raise HTTPException(500, "SLUICE_IAP_AUDIENCE is not set")
+    email = _verify_iap(token, s.iap_audience)
     if s.allowed_domains and email.split("@")[-1] not in s.allowed_domains:
         raise HTTPException(403, "Your domain is not allowed")
     store = ctx.store

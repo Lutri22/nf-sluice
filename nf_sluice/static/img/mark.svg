@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="nf-sluice">
+  <title>nf-sluice</title>
+  <!-- tile, with a faint edge so it stays visible on dark backgrounds -->
+  <rect width="64" height="64" rx="16" fill="#15211f"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
+  <!-- sluice: two posts and the lifted gate -->
+  <rect x="20.5" y="7.5" width="3.5" height="49" rx="1.75" fill="#fff" fill-opacity=".32"/>
+  <rect x="40" y="7.5" width="3.5" height="49" rx="1.75" fill="#fff" fill-opacity=".32"/>
+  <rect x="24.75" y="7.5" width="14.5" height="21" rx="3" fill="#fff"/>
+  <!-- three streams squeezed under the gate and released as pipeline steps -->
+  <g fill="none" stroke-width="4.2" stroke-linecap="round">
+    <path d="M10.5 31c6.5 0 8 6.5 15 6.5h13c5 0 6.5-4.5 10.5-4.5" stroke="#40c88a"/>
+    <path d="M10.5 44.5h38" stroke="#6d8bff"/>
+    <path d="M10.5 58c6.5 0 8-6.5 15-6.5h13c5 0 6.5 4.5 10.5 4.5" stroke="#f0b429"/>
+  </g>
+  <circle cx="52.5" cy="33" r="4.2" fill="#40c88a"/>
+  <circle cx="52.5" cy="44.5" r="4.2" fill="#6d8bff"/>
+  <circle cx="52.5" cy="56" r="4.2" fill="#f0b429"/>
+</svg>

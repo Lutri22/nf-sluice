@@ -1,20 +1,12 @@
-"""Credentials for private pipeline repositories (GitHub, GitLab, Bitbucket, Gitea, Azure Repos).
+"""Git hosting platforms and Nextflow's SCM file (GitHub, GitLab, Bitbucket, Gitea, Azure Repos).
 
-One Git server per deployment carries a token:
-
-    SLUICE_GIT_SERVER     https://gitlab.acme.org   (default https://github.com)
-    SLUICE_GIT_PLATFORM   gitlab | github | bitbucket | bitbucketserver | gitea | azurerepos
-                          (guessed from the server name when it contains github/gitlab/bitbucket)
-    SLUICE_GIT_USER       user name sent with the token (a sensible default per platform)
-    SLUICE_SCM_TOKEN      the token itself, for the app (from Secret Manager on Cloud Run)
-    SLUICE_SCM_SECRET     Secret Manager secret the head jobs read the same token from
-
-The app uses the token to list revisions and read nextflow_schema.json; head jobs use it
-for `nextflow pull/run`. Public repositories on any server keep working without it.
+Which token goes with which repository is decided in credentials.py. This module only knows
+how each platform expects a token to be presented, and writes the ~/.nextflow/scm file a head
+job hands to Nextflow. It uses the standard library only, because the head-job image ships it
+next to headjob.py.
 """
 from __future__ import annotations
 
-import base64
 from urllib.parse import urlsplit
 
 PLATFORMS = ("github", "gitlab", "bitbucket", "bitbucketserver", "gitea", "azurerepos")
@@ -46,20 +38,6 @@ def provider(server: str, platform: str = "", user: str = "") -> dict:
     if not user:
         raise ScmConfigError(f"Set SLUICE_GIT_USER: {platform} needs a user name to go with the token")
     return {"server": server, "platform": platform, "user": user, "name": SAAS.get(server, "sluicegit")}
-
-
-def git_env(prov: dict, token: str) -> dict[str, str]:
-    """Environment that makes `git` send the token to this server only.
-
-    Uses GIT_CONFIG_COUNT (git >= 2.31) so the token never appears on a command line,
-    and scopes the header to the server URL so other hosts (e.g. public GitHub) never see it.
-    """
-    if not token:
-        return {}
-    basic = base64.b64encode(f"{prov['user']}:{token}".encode()).decode()
-    return {"GIT_CONFIG_COUNT": "1",
-            "GIT_CONFIG_KEY_0": f"http.{prov['server']}/.extraHeader",
-            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}"}
 
 
 def _groovy(value: str) -> str:

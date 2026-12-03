@@ -14,8 +14,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .scm import ScmConfigError
-from .scm import provider as scm_provider
+from .credentials import Credential, CredentialError
+from .credentials import parse as parse_credentials
 
 
 def _load_dotenv(path: Path) -> None:
@@ -98,17 +98,11 @@ class Settings:
     smtp_tls: bool = True
     # Extra Host names accepted with SLUICE_AUTH=none (localhost is always allowed)
     allowed_hosts: list[str] = field(default_factory=list)
-    # Private pipeline repositories (see scm.py)
-    git_server: str = "https://github.com"
-    git_platform: str = ""
-    git_user: str = ""
-    scm_token: str = field(default="", repr=False)  # never logged or sent to the browser
+    # Private pipeline repositories: names, URL prefixes and where each token lives (see
+    # credentials.py). The tokens themselves are never held in the settings.
+    git_credentials: list[Credential] = field(default_factory=list)
     # Batch VMs without public IPs (needs Cloud NAT or Private Google Access on the subnet)
     batch_private_ip: bool = False
-
-    @property
-    def scm(self) -> dict:
-        return scm_provider(self.git_server, self.git_platform, self.git_user)
 
     @property
     def is_cloud(self) -> bool:
@@ -183,15 +177,22 @@ def load_settings() -> Settings:
         smtp_from=_env("SLUICE_SMTP_FROM"),
         smtp_tls=_bool("SLUICE_SMTP_TLS", True),
         allowed_hosts=[h.lower() for h in _list("SLUICE_ALLOWED_HOSTS")],
-        git_server=_env("SLUICE_GIT_SERVER", "https://github.com"),
-        git_platform=_env("SLUICE_GIT_PLATFORM"),
-        git_user=_env("SLUICE_GIT_USER"),
-        scm_token=_env("SLUICE_SCM_TOKEN"),
         batch_private_ip=_bool("SLUICE_BATCH_PRIVATE_IP", False),
     )
-    try:
-        s.scm  # fail at start-up, not on the first launch, if the Git server settings are wrong
-    except ScmConfigError as exc:
+    raw = _env("SLUICE_GIT_CREDENTIALS")
+    path = _env("SLUICE_GIT_CREDENTIALS_FILE")
+    if path:
+        try:
+            raw = Path(path).expanduser().read_text()
+        except OSError as exc:
+            raise RuntimeError(f"Cannot read SLUICE_GIT_CREDENTIALS_FILE: {exc}") from exc
+    # the single-server form (SLUICE_GIT_SERVER + SLUICE_SCM_SECRET / SLUICE_SCM_TOKEN) still works
+    legacy = {"server": _env("SLUICE_GIT_SERVER"), "platform": _env("SLUICE_GIT_PLATFORM"),
+              "user": _env("SLUICE_GIT_USER"), "secret": s.scm_secret,
+              "token_env": "SLUICE_SCM_TOKEN" if os.environ.get("SLUICE_SCM_TOKEN") else ""}
+    try:  # fail at start-up, not on the first launch, if the Git settings are wrong
+        s.git_credentials = parse_credentials(raw, legacy=legacy, cloud=cloud)
+    except CredentialError as exc:
         raise RuntimeError(str(exc)) from exc
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.repos_dir.mkdir(parents=True, exist_ok=True)

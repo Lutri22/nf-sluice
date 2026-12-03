@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .automation import Automation
+from .credentials import Credentials
 from .engine import Engine
 from .executors import make_executor
 from .pipelines import configure_git_auth
-from .scm import git_env
 from .security import LOCAL_HOSTS, RequestGuard
 from .settings import Settings, load_settings
 from .storage import Storage
@@ -36,16 +36,19 @@ class Context:
     engine: Engine
     storage: Storage
     automation: Automation
+    credentials: Credentials
 
 
-def build_context(settings: Settings | None = None, store: Store | None = None) -> Context:
+def build_context(settings: Settings | None = None, store: Store | None = None,
+                  credentials: Credentials | None = None) -> Context:
     s = settings or load_settings()
     st = store or make_store(s)
-    ex = make_executor(s)
-    eng = Engine(s, st, ex)
-    configure_git_auth(git_env(s.scm, s.scm_token))  # private pipeline repos (see scm.py)
+    creds = credentials or Credentials(s.git_credentials, s.gcp_project)
+    ex = make_executor(s, creds)
+    eng = Engine(s, st, ex, creds)
+    configure_git_auth(creds.git_env)  # private pipeline repositories (see credentials.py)
     storage = Storage(s.storage_roots + ([s.staging_uri] if s.staging_uri else []))
-    return Context(s, st, ex, eng, storage, Automation(eng, storage))
+    return Context(s, st, ex, eng, storage, Automation(eng, storage), creds)
 
 
 async def _heartbeat(ctx: Context) -> None:

@@ -22,6 +22,7 @@ PREFIX="${PREFIX:-$NAME}"               # folder inside BUCKET for nf-sluice's f
 HEAD_SA="${HEAD_SA:-}"                  # reuse an existing service account for head and task jobs
 GIT_SERVER="${GIT_SERVER:-}"            # private Git server, e.g. https://gitlab.acme.org (default GitHub)
 GIT_PLATFORM="${GIT_PLATFORM:-}"; GIT_USER="${GIT_USER:-}"
+GIT_CREDENTIALS="${GIT_CREDENTIALS:-}"  # several tokens: JSON list, see docs/deploy-gcp-corporate.md
 BATCH_NETWORK="${BATCH_NETWORK:-}"; BATCH_SUBNETWORK="${BATCH_SUBNETWORK:-}"
 BATCH_PRIVATE_IP="${BATCH_PRIVATE_IP:-false}"   # true: no public IPs on Batch VMs (needs Cloud NAT)
 DATA_BUCKETS="${DATA_BUCKETS:-}"        # comma-separated buckets people may browse / watch
@@ -109,13 +110,18 @@ for b in "${RB[@]}"; do
   ROOTS="$ROOTS,gs://$b/"
 done
 SECRETS=""   # Cloud Run --set-secrets entries
-if [ -n "$SCM_SECRET" ]; then
-  # head jobs pull the pipeline; the app lists its releases and reads its schema
-  for sa in "$HEAD_SA" "$APP_SA"; do
-    gcloud secrets add-iam-policy-binding "$SCM_SECRET" --member="serviceAccount:$sa" --role=roles/secretmanager.secretAccessor >/dev/null
-  done
-  SECRETS="SLUICE_SCM_TOKEN=$SCM_SECRET:latest"
+# Git tokens: the app reads them from Secret Manager to list releases and read schemas, and each
+# head job gets only its own repository's token. Both service accounts may read each secret.
+GIT_SECRETS="$SCM_SECRET"
+if [ -n "$GIT_CREDENTIALS" ]; then
+  GIT_SECRETS="$GIT_SECRETS $(printf '%s' "$GIT_CREDENTIALS" | python3 -c \
+    'import json,sys; print(" ".join(e["secret"] for e in json.load(sys.stdin) if e.get("secret")))')"
 fi
+for secret in $GIT_SECRETS; do
+  for sa in "$HEAD_SA" "$APP_SA"; do
+    gcloud secrets add-iam-policy-binding "$secret" --member="serviceAccount:$sa" --role=roles/secretmanager.secretAccessor >/dev/null
+  done
+done
 
 W="gs://$BUCKET/$PREFIX"
 ENV="SLUICE_MODE=cloud,SLUICE_GCP_PROJECT=$PROJECT,SLUICE_GCP_REGION=$REGION,SLUICE_FIRESTORE_DB=$FIRESTORE_DB"
@@ -126,6 +132,8 @@ if [ -n "$SCM_SECRET" ]; then ENV="$ENV,SLUICE_SCM_SECRET=$SCM_SECRET"; fi
 if [ -n "$GIT_SERVER" ]; then ENV="$ENV,SLUICE_GIT_SERVER=$GIT_SERVER"; fi
 if [ -n "$GIT_PLATFORM" ]; then ENV="$ENV,SLUICE_GIT_PLATFORM=$GIT_PLATFORM"; fi
 if [ -n "$GIT_USER" ]; then ENV="$ENV,SLUICE_GIT_USER=$GIT_USER"; fi
+GIT_CREDENTIALS_ARG=""
+if [ -n "$GIT_CREDENTIALS" ]; then GIT_CREDENTIALS_ARG=";SLUICE_GIT_CREDENTIALS=$GIT_CREDENTIALS"; fi
 if [ -n "$BATCH_NETWORK" ]; then ENV="$ENV,SLUICE_BATCH_NETWORK=$BATCH_NETWORK"; fi
 if [ -n "$BATCH_SUBNETWORK" ]; then ENV="$ENV,SLUICE_BATCH_SUBNETWORK=$BATCH_SUBNETWORK"; fi
 if [ "$BATCH_PRIVATE_IP" = true ]; then ENV="$ENV,SLUICE_BATCH_PRIVATE_IP=true"; fi
@@ -138,7 +146,7 @@ fi
 SECRET_ARGS=()
 if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets="$SECRETS"); fi
 # values containing commas need gcloud's alternate delimiter syntax
-ENV_ARG="^;^${ENV//,/;};SLUICE_STORAGE_ROOTS=$ROOTS;SLUICE_ADMINS=$ADMINS"
+ENV_ARG="^;^${ENV//,/;};SLUICE_STORAGE_ROOTS=$ROOTS;SLUICE_ADMINS=$ADMINS$GIT_CREDENTIALS_ARG"
 
 say "Deploying the ingest service (head jobs, scheduler, bucket events)"
 gcloud run deploy "$INGEST_SERVICE" --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \

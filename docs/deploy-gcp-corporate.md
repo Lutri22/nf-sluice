@@ -13,7 +13,7 @@ Pipelines can live in **GitLab** (gitlab.com or self-hosted), GitHub, Bitbucket,
 |---|---|---|
 | Firestore database `nf-sluice` | Runs, pipelines, schedules, users, audit log | A **separate named database**, so nf-sluice never touches your `(default)` database |
 | A folder in an existing bucket | Nextflow work dir, cache, logs, reports, samplesheets | Your bucket's other settings are left alone |
-| Secret `nf-sluice-git-token` | Token for your private Git server | Read by the app and the head jobs |
+| One secret per Git token | Read-only tokens for your private pipeline repositories | One per repository or per group; read by the app and only the runs that need it |
 | 3 service accounts | `nf-sluice-app`, `nf-sluice-head`, `nf-sluice-invoker` | You can reuse an existing Nextflow account as the head account |
 | Artifact Registry images | `app` (Cloud Run) and `head` (Nextflow on Batch) | Built from this repository |
 | Cloud Run `nf-sluice` | The web UI and API, behind Identity-Aware Proxy | Scales to zero |
@@ -36,7 +36,6 @@ export BUCKET=acme-genomics-nextflow                   # existing bucket for nf-
 export W=gs://$BUCKET/$NAME                            # nf-sluice's folder in it
 export DATA_BUCKETS="acme-sequencer-output acme-reference"
 export RESULTS_BUCKETS="acme-pipeline-results"
-export GIT_SERVER=https://gitlab.acme.com              # your Git server
 export NETWORK=projects/$PROJECT/global/networks/hpc-vpc
 export SUBNET=projects/$PROJECT/regions/$REGION/subnetworks/hpc-batch
 export AR=$REGION-docker.pkg.dev/$PROJECT/$NAME        # Artifact Registry repository
@@ -81,30 +80,43 @@ nf-sluice only writes under `$W`:
 
 **Data and results buckets** stay as they are. nf-sluice reads data buckets and writes only to results buckets, through the IAM grants in step 5.
 
-## 4. Git access token in Secret Manager
+## 4. Git access tokens in Secret Manager
 
-nf-sluice needs one read-only token for your Git server:
-- **The app** uses it to list a pipeline's tags and branches and to read its `nextflow_schema.json`.
-- **The head jobs** use it for `nextflow pull` and `nextflow run`.
+Every private pipeline repository needs a read-only token:
+- **The app** uses it to list the pipeline's tags and branches and to read its `nextflow_schema.json`.
+- **The head job of each run** uses it for `nextflow pull` and `nextflow run`.
 
-**GitLab:** create a **group access token**, or a **project access token** for a single pipeline, with:
+You can give **each repository its own token** (a GitLab *project access token*), share one per group (a *group access token*), or mix the two. Each token is stored as its own secret. Each pipeline automatically uses the credential whose URL prefix matches its repository most specifically (step 8).
+
+**GitLab tokens** (project or group access tokens) need:
 - role **Reporter**
 - scopes **`read_repository`** and **`read_api`** (Nextflow uses GitLab's API as well as Git)
 - an expiry date that matches your rotation policy
 
-If group tokens aren't available on your GitLab plan, use a personal access token of a dedicated service user with the same scopes. Deploy tokens are not enough, because they don't give API access.
+Deploy tokens are not enough, because they don't give API access. Without project or group tokens on your plan, use a personal access token of a dedicated service user.
 
 **Other platforms:**
-- *GitHub*: a fine-grained token with **Contents: Read-only**.
-- *Bitbucket Cloud*: a repository or workspace access token with read access.
-- *Gitea and Azure Repos*: a read-only token, plus `SLUICE_GIT_USER` (step 8).
+- *GitHub*: a fine-grained token with **Contents: Read-only**, limited to the repository.
+- *Bitbucket Cloud*: a repository access token with read access.
+- *Gitea and Azure Repos*: a read-only token, plus `user` in the credential (step 8).
 
-Store it, keeping it in your region if you have data-residency rules:
+Store each token as its own secret, keeping it in your region if you have data-residency rules:
 
 ```bash
-printf '%s' "$GITLAB_TOKEN" | gcloud secrets create $NAME-git-token \
+printf '%s' "$RNASEQ_TOKEN" | gcloud secrets create $NAME-git-rnaseq \
+  --replication-policy=user-managed --locations=$REGION --data-file=-
+printf '%s' "$GENOMICS_GROUP_TOKEN" | gcloud secrets create $NAME-git-genomics \
   --replication-policy=user-managed --locations=$REGION --data-file=-
 ```
+
+**How the tokens are protected:**
+- They are read from Secret Manager when needed and kept in memory for at most 5 minutes. They are never written to Firestore, never shown in the UI or API, and never put into a Batch job definition.
+- The app sends a token only to its own repository's URL, never to other repositories or hosts.
+- Each run's head job receives only its own repository's token. The token is removed from the environment before Nextflow starts, and its Nextflow credentials file is deleted when the run ends.
+- Logs, error messages and reports are scrubbed of the token before they are uploaded or shown.
+- Repository URLs with a user name or token in them (`https://user:token@…`) are refused.
+
+Rotating a token only needs a new secret version: the app picks it up within 5 minutes, and the next run uses it.
 
 ## 5. Service accounts and permissions
 
@@ -123,7 +135,6 @@ role() { gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount
 role $APP roles/datastore.user
 role $APP roles/batch.jobsEditor
 gcloud iam service-accounts add-iam-policy-binding $HEAD --member=serviceAccount:$APP --role=roles/iam.serviceAccountUser
-gcloud secrets add-iam-policy-binding $NAME-git-token --member=serviceAccount:$APP --role=roles/secretmanager.secretAccessor
 ```
 
 **The head jobs** run Nextflow, start task jobs and log:
@@ -133,8 +144,15 @@ role $HEAD roles/batch.agentReporter
 role $HEAD roles/logging.logWriter
 role $HEAD roles/artifactregistry.reader
 gcloud iam service-accounts add-iam-policy-binding $HEAD --member=serviceAccount:$HEAD --role=roles/iam.serviceAccountUser
-gcloud secrets add-iam-policy-binding $NAME-git-token --member=serviceAccount:$HEAD --role=roles/secretmanager.secretAccessor
 ```
+
+**Git token secrets.** Grant each one to both accounts, and to nothing else:
+```bash
+for secret in $NAME-git-rnaseq $NAME-git-genomics; do for sa in $APP $HEAD; do
+  gcloud secrets add-iam-policy-binding $secret --member=serviceAccount:$sa --role=roles/secretmanager.secretAccessor
+done; done
+```
+Grant access on each secret, not at project level. Then the nf-sluice accounts can read their Git tokens and no other secrets in the project.
 
 **Buckets.** On the nf-sluice bucket, both accounts need object admin. If the bucket holds other teams' data, limit the grant to the folder with an IAM condition:
 ```bash
@@ -221,10 +239,10 @@ SLUICE_HEAD_IMAGE: "europe-west2-docker.pkg.dev/acme-genomics-prod/nf-sluice/hea
 SLUICE_HEAD_SERVICE_ACCOUNT: "nf-sluice-head@acme-genomics-prod.iam.gserviceaccount.com"
 SLUICE_BATCH_SERVICE_ACCOUNT: "nf-sluice-head@acme-genomics-prod.iam.gserviceaccount.com"
 SLUICE_NXF_VER: "25.10.0"
-# private Git server
-SLUICE_GIT_SERVER: "https://gitlab.acme.com"
-SLUICE_GIT_PLATFORM: "gitlab"                # guessed from the name if it contains gitlab/github/bitbucket
-SLUICE_SCM_SECRET: "nf-sluice-git-token"     # the head jobs read the token from here
+# private pipeline repositories: one entry per token (see below)
+SLUICE_GIT_CREDENTIALS: >-
+  [{"name": "rnaseq",   "prefix": "https://gitlab.acme.com/genomics/rnaseq", "secret": "nf-sluice-git-rnaseq"},
+   {"name": "genomics", "prefix": "https://gitlab.acme.com/genomics/",       "secret": "nf-sluice-git-genomics"}]
 # network
 SLUICE_BATCH_NETWORK: "projects/acme-genomics-prod/global/networks/hpc-vpc"
 SLUICE_BATCH_SUBNETWORK: "projects/acme-genomics-prod/regions/europe-west2/subnetworks/hpc-batch"
@@ -247,7 +265,21 @@ SLUICE_AUTH: "iap"
 SLUICE_IAP_AUDIENCE: "/projects/123456789012/locations/europe-west2/services/nf-sluice"
 ```
 
-The IAP audience must be exactly `/projects/PROJECT_NUMBER/locations/REGION/services/SERVICE_NAME`; the UI refuses to start without it. Everything else is optional; see the [configuration table](../README.md#configuration) and [`.env.example`](../.env.example).
+The IAP audience must be exactly `/projects/PROJECT_NUMBER/locations/REGION/services/SERVICE_NAME`; the UI refuses to start without it.
+
+**Git credentials.** `SLUICE_GIT_CREDENTIALS` is a JSON list with one entry per token:
+
+| Field | Meaning |
+|---|---|
+| `prefix` | Repository, group or server URL the token is for, e.g. `https://gitlab.acme.com/genomics/rnaseq` (required) |
+| `secret` | Secret Manager secret holding the token (required in cloud mode) |
+| `name` | Label shown in the Pipelines list and in errors (defaults to the prefix) |
+| `platform` | `gitlab`, `github`, `bitbucket`, `bitbucketserver`, `gitea` or `azurerepos`; guessed when the host name contains gitlab, github or bitbucket |
+| `user` | User name sent with the token; defaults suit GitLab, GitHub and Bitbucket |
+
+A pipeline uses the entry whose `prefix` matches its repository URL most specifically, comparing whole path segments only. In the example, `genomics/rnaseq` uses its own project token, and every other repository under `genomics/` uses the group token. Repositories matching no prefix, such as public nf-core pipelines, are fetched without a token. The Pipelines page shows which credential each pipeline uses.
+
+If the list gets long, keep it in a file and point to it with `SLUICE_GIT_CREDENTIALS_FILE` instead. Everything else is optional; see the [configuration table](../README.md#configuration) and [`.env.example`](../.env.example).
 
 ## 9. Deploy the two Cloud Run services
 
@@ -255,7 +287,7 @@ The IAP audience must be exactly `/projects/PROJECT_NUMBER/locations/REGION/serv
 ```bash
 gcloud run deploy $NAME-ingest --image=$AR/app:0.1.0 --region=$REGION \
   --service-account=$APP --no-allow-unauthenticated \
-  --env-vars-file=ingest.env.yaml --set-secrets=SLUICE_SCM_TOKEN=$NAME-git-token:latest \
+  --env-vars-file=ingest.env.yaml \
   --memory=1Gi --cpu=1 --max-instances=5 --timeout=300
   # internal Git server: add --network=$NETWORK --subnet=$SUBNET --vpc-egress=private-ranges-only
 for sa in $HEAD $INV; do
@@ -268,7 +300,7 @@ done
 ```bash
 gcloud beta run deploy $NAME --image=$AR/app:0.1.0 --region=$REGION \
   --service-account=$APP --no-allow-unauthenticated --iap \
-  --env-vars-file=ui.env.yaml --set-secrets=SLUICE_SCM_TOKEN=$NAME-git-token:latest \
+  --env-vars-file=ui.env.yaml \
   --memory=1Gi --cpu=1 --max-instances=4 --timeout=3600
   # internal Git server: add --network=$NETWORK --subnet=$SUBNET --vpc-egress=private-ranges-only
 gcloud services identity create --service=iap.googleapis.com
@@ -276,7 +308,7 @@ gcloud run services add-iam-policy-binding $NAME --region=$REGION \
   --member=serviceAccount:service-$NUM@gcp-sa-iap.iam.gserviceaccount.com --role=roles/run.invoker
 ```
 
-`--timeout=3600` keeps the live run view's event stream open. Cloud Run reads secrets when an instance starts, so after you rotate the Git token, deploy a new revision (or redeploy) for it to take effect.
+`--timeout=3600` keeps the live run view's event stream open. No secrets are passed to the services as environment variables: they read Git tokens from Secret Manager when needed, so adding a new secret version is enough to rotate one.
 
 ## 10. Who can sign in
 
@@ -332,8 +364,10 @@ The triggers only deliver events. What happens with them (which folder, which pi
 |---|---|
 | The UI service doesn't start; the log says `SLUICE_IAP_AUDIENCE` | Missing from `ui.env.yaml` |
 | *401 Invalid IAP token* | The audience doesn't match. Compare it with *IAP → service menu → Signed Header JWT Audience* in the console |
-| *Set SLUICE_GIT_PLATFORM* in the log | Your Git server's name doesn't say which platform it is; set it explicitly |
-| A private repository shows *Authentication failed* or *not found* when added | The app can't read it: check the token's scopes, the secret binding for `$APP`, `SLUICE_GIT_SERVER` (same scheme and host as the repo URL), and Direct VPC egress for an internal server |
+| *Set SLUICE_GIT_PLATFORM* in the log | Your Git server's name doesn't say which platform it is; set `platform` on that credential |
+| The Pipelines page shows no credential for a private pipeline | No `prefix` matches its URL. Check the scheme, host and path, and that the pipeline was added with its plain URL |
+| A private repository shows *Authentication failed* or *not found* when added | The app can't read it: check the token's scopes, the secret binding for `$APP`, and Direct VPC egress for an internal server |
+| *Could not read projects/…/secrets/…: HTTP 403* | The service account lacks *Secret Manager Secret Accessor* on that secret |
 | The run fails at *nextflow pull failed* | Same checks for `$HEAD`, plus whether the Batch subnet can reach the Git server |
 | Runs stay in *starting* | The head VM can't reach `$INGEST_URL`: check Private Google Access or Cloud NAT, and `run.invoker` for `$HEAD` |
 | Tasks fail pulling containers | No route to the registry: use Cloud NAT or an Artifact Registry remote repository |

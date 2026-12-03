@@ -39,7 +39,7 @@ export async function mount(root, { args, params }) {
       <header class="run-head">
         <a class="back" href="#/pipelines" aria-label="Back to pipelines">${ic("left")}</a>
         <div class="run-ident"><div class="run-title"><h1>${p.name}</h1>${p.default_revision ? html`<span class="tag mono">${ic("branch", { size: 13 })}${p.default_revision}</span>` : ""}</div>
-          <p class="run-meta"><span class="mono">${p.repo}</span><span>${p.run_count} runs</span></p></div>
+          <p class="run-meta"><span class="mono">${p.repo}</span><span>${p.run_count} runs</span>${p.credential ? html`<span title="This private repository is read with the Git credential named here">${ic("shield", { size: 13 })} ${p.credential}</span>` : ""}</p></div>
         <div class="run-actions"><a class="btn primary op-only" href="#/new/${p.id}">${ic("play", { size: 16 })} New run</a></div>
       </header>
       ${p.description ? html`<p class="lede">${p.description}</p>` : ""}

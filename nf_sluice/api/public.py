@@ -17,7 +17,7 @@ from ..engine import ACTIVE
 from ..executors import TERMINAL
 from ..models import (ValidateIn, CronPreviewIn, PipelineIn, ResumeIn, RoleIn, RunIn, SamplesheetPreviewIn,
                       SamplesheetWriteIn, ScheduleIn, TriggerIn)
-from ..pipelines import GitError, fetch_metadata, list_revisions, slug
+from ..pipelines import GitError, check_repo, fetch_metadata, list_revisions, repo_url, slug
 from ..validation import validate_launch
 from ..samplesheet import pair_fastqs, to_csv
 from ..storage import StorageError
@@ -105,6 +105,8 @@ def pipelines(request: Request, user: User = Depends(viewer)):
         mine = [r for r in runs if r.get("pipeline_id") == p["id"]]
         p["last_run"] = public_run(mine[0]) if mine else None
         p["run_count"] = len(mine)
+        cred = ctx.credentials.for_repo(repo_url(p.get("repo", "")))
+        p["credential"] = cred.name if cred else None  # which token it uses: a label, never the token
     return items
 
 
@@ -115,6 +117,7 @@ async def add_pipeline(body: PipelineIn, request: Request, user: User = Depends(
     if not repo:
         raise HTTPException(400, "Repository is required")
     try:
+        check_repo(repo)
         revs = await list_revisions(repo)
     except GitError as exc:
         raise HTTPException(400, f"Could not reach repository: {exc}") from exc
@@ -142,6 +145,10 @@ def update_pipeline(pid: str, body: PipelineIn, request: Request, user: User = D
     _pipeline(ctx, pid)
     fields = body.model_dump()
     fields["repo"] = fields["repo"].strip()
+    try:
+        check_repo(fields["repo"])
+    except GitError as exc:
+        raise HTTPException(400, str(exc)) from exc
     if not fields["name"]:
         fields.pop("name")
     ctx.store.patch("pipelines", pid, fields)

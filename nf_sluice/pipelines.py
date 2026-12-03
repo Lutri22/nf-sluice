@@ -16,14 +16,36 @@ class GitError(RuntimeError):
     pass
 
 
-# Set once at start-up from the settings (see scm.git_env): lets git authenticate to the
-# configured private Git server. Empty when no token is configured.
-GIT_AUTH_ENV: dict[str, str] = {}
+# Set once at start-up (credentials.Credentials.git_env): returns the environment that lets
+# git authenticate to one repository URL, or {} for public repositories.
+_git_auth = None
 
 
-def configure_git_auth(env: dict[str, str]) -> None:
-    GIT_AUTH_ENV.clear()
-    GIT_AUTH_ENV.update(env)
+def configure_git_auth(resolver) -> None:
+    global _git_auth
+    _git_auth = resolver
+
+
+def _auth_env(url: str | None) -> dict[str, str]:
+    if not url or _git_auth is None:
+        return {}
+    try:
+        return _git_auth(url)
+    except Exception as exc:  # e.g. the secret can't be read: say so, without any token
+        raise GitError(f"Could not get Git credentials for {url}: {exc}") from exc
+
+
+def check_repo(repo: str) -> None:
+    """Refuse repository URLs that carry credentials: they would be stored, logged and shown to
+    everyone who can see the pipeline. Tokens belong in a Git credential instead."""
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(repo.strip())
+    except ValueError as exc:
+        raise GitError(f"Not a valid repository: {exc}") from exc
+    if parts.username or parts.password or "@" in parts.netloc:
+        raise GitError("Don't put a user name or token in the repository URL. Use the plain URL and "
+                       "configure a Git credential for it (SLUICE_GIT_CREDENTIALS).")
 
 
 def repo_url(repo: str) -> str:
@@ -38,12 +60,13 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:48] or "pipeline"
 
 
-async def _git(*args: str, cwd: Path | None = None, timeout: float = 90) -> str:
+async def _git(*args: str, cwd: Path | None = None, timeout: float = 90, auth_url: str | None = None) -> str:
+    auth = await asyncio.to_thread(_auth_env, auth_url)  # may read Secret Manager
     proc = await asyncio.create_subprocess_exec(
         "git", *args, cwd=str(cwd) if cwd else None,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         env={"GIT_TERMINAL_PROMPT": "0", "PATH": "/usr/local/bin:/usr/bin:/bin",
-             "HOME": str(Path.home()), **GIT_AUTH_ENV},
+             "HOME": str(Path.home()), **auth},
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
@@ -57,7 +80,8 @@ async def _git(*args: str, cwd: Path | None = None, timeout: float = 90) -> str:
 
 async def list_revisions(repo: str) -> dict:
     """Return tags (newest first, semver-aware) and branches for a repo."""
-    out = await _git("ls-remote", "--tags", "--heads", repo_url(repo))
+    url = repo_url(repo)
+    out = await _git("ls-remote", "--tags", "--heads", url, auth_url=url)
     tags, branches = [], []
     for line in out.splitlines():
         try:
@@ -90,15 +114,16 @@ async def _checkout(repos_dir: Path, repo: str, revision: str) -> Path:
     args = ["clone", "--depth", "1", "--quiet"]
     if revision:
         args += ["--branch", revision]
+    url = repo_url(repo)
     try:
-        await _git(*args, repo_url(repo), str(dest), timeout=180)
+        await _git(*args, url, str(dest), timeout=180, auth_url=url)
     except GitError:
         if not revision:
             raise
         # revision may be a commit SHA: full clone then checkout
         if dest.exists():
             shutil.rmtree(dest)
-        await _git("clone", "--quiet", repo_url(repo), str(dest), timeout=600)
+        await _git("clone", "--quiet", url, str(dest), timeout=600, auth_url=url)
         await _git("checkout", "--quiet", revision, cwd=dest)
     return dest
 

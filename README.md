@@ -161,7 +161,7 @@ In a project that already runs other things, everything it creates is named afte
 
 | Option | How |
 |---|---|
-| Private pipeline repositories | Put a read-only token in Secret Manager and pass `SCM_SECRET=name`. For GitLab or another private server, also pass `GIT_SERVER=https://gitlab.acme.com` |
+| Private pipeline repositories | Put each read-only token in Secret Manager, then pass `GIT_CREDENTIALS='[{"prefix": "https://gitlab.acme.com/genomics/rnaseq", "secret": "git-rnaseq"}, …]'`, with one token per repository or group. For a single token: `SCM_SECRET=name`, plus `GIT_SERVER=https://gitlab.acme.com` if the server isn't GitHub |
 | Existing network | `BATCH_NETWORK`, `BATCH_SUBNETWORK`, and `BATCH_PRIVATE_IP=true` for VMs without public IPs (needs Cloud NAT) |
 | Existing head-job service account | `HEAD_SA=nextflow@my-proj.iam.gserviceaccount.com` |
 | Actual billed cost | Turn on the detailed billing export to BigQuery and pass `BILLING_TABLE=project.dataset.table` |
@@ -185,8 +185,8 @@ All settings are `SLUICE_*` environment variables; [`.env.example`](.env.example
 | `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`) or `iap` |
 | `SLUICE_IAP_AUDIENCE` | Required with `iap`: the audience IAP signs tokens for. `deploy.sh` sets it. |
 | `SLUICE_ALLOWED_HOSTS` | With `none`: extra host names to answer besides `localhost` (see [Security](#security)) |
-| `SLUICE_GIT_SERVER`, `SLUICE_GIT_PLATFORM`, `SLUICE_GIT_USER` | Private Git server for pipelines, e.g. `https://gitlab.acme.com` and `gitlab` (default GitHub) |
-| `SLUICE_SCM_TOKEN`, `SLUICE_SCM_SECRET` | Its token: given directly to the app, and as a Secret Manager secret to head jobs |
+| `SLUICE_GIT_CREDENTIALS` (or `…_FILE`) | Tokens for private pipeline repositories: a JSON list of `{prefix, secret or token_env}`, one per repository, group or server. See the [corporate guide](docs/deploy-gcp-corporate.md#8-configuration) |
+| `SLUICE_GIT_SERVER` + `SLUICE_SCM_SECRET` / `SLUICE_SCM_TOKEN` | Shorthand for a single token covering a whole server (default GitHub) |
 | `SLUICE_FIRESTORE_DB` | Firestore database to use; default `(default)` |
 | `SLUICE_BATCH_NETWORK`, `SLUICE_BATCH_SUBNETWORK`, `SLUICE_BATCH_PRIVATE_IP` | VPC for Batch VMs, and whether they get public IPs |
 | `SLUICE_ADMINS`, `SLUICE_DEFAULT_ROLE` | Bootstrap admins, and the role given to new users |

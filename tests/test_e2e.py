@@ -68,8 +68,11 @@ def test_successful_run_records_everything(server, pipeline):
     log = call(server, f"/api/runs/{run['id']}/log?file=console.log")
     assert "Pipeline completed successfully" in log["text"]
     assert "token" not in done  # the head-job secret never reaches the browser
-    report = urllib.request.urlopen(server["url"] + f"/api/runs/{run['id']}/files/report.html").read()
-    assert b"report" in report.lower()
+    with urllib.request.urlopen(server["url"] + f"/api/runs/{run['id']}/files/report.html") as resp:
+        assert b"report" in resp.read().lower()
+        # pipeline-written HTML is sandboxed so it cannot act as the signed-in user
+        assert resp.headers["Content-Security-Policy"].startswith("sandbox")
+        assert resp.headers["X-Content-Type-Options"] == "nosniff"
 
 
 def test_failure_then_resume_reuses_cache(server, pipeline):

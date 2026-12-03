@@ -16,6 +16,7 @@ CLOUD_ENV = {
     "SLUICE_INGEST_URL": "https://sluice-ingest-123.europe-west4.run.app",
     "SLUICE_HEAD_SERVICE_ACCOUNT": "head@p1.iam.gserviceaccount.com", "SLUICE_SCM_SECRET": "gh-token",
     "SLUICE_STORAGE_ROOTS": "gs://seq/",
+    "SLUICE_IAP_AUDIENCE": "/projects/123/locations/europe-west4/services/sluice",
 }
 
 

@@ -116,7 +116,8 @@ done
 
 say "Deploying the UI behind Identity-Aware Proxy"
 gcloud beta run deploy sluice --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
-  --no-allow-unauthenticated --iap --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap" \
+  --no-allow-unauthenticated --iap \
+  --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap;SLUICE_IAP_AUDIENCE=/projects/$NUM/locations/$REGION/services/sluice" \
   --memory=1Gi --cpu=1 --max-instances=4 --timeout=3600 "${SECRET_ARGS[@]}"
 gcloud services identity create --service=iap.googleapis.com --project="$PROJECT" >/dev/null 2>&1 || true
 gcloud run services add-iam-policy-binding sluice --region="$REGION" \

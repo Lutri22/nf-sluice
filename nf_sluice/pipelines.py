@@ -16,6 +16,16 @@ class GitError(RuntimeError):
     pass
 
 
+# Set once at start-up from the settings (see scm.git_env): lets git authenticate to the
+# configured private Git server. Empty when no token is configured.
+GIT_AUTH_ENV: dict[str, str] = {}
+
+
+def configure_git_auth(env: dict[str, str]) -> None:
+    GIT_AUTH_ENV.clear()
+    GIT_AUTH_ENV.update(env)
+
+
 def repo_url(repo: str) -> str:
     """'nf-core/rnaseq' -> 'https://github.com/nf-core/rnaseq'; URLs/paths pass through."""
     repo = repo.strip()
@@ -33,7 +43,7 @@ async def _git(*args: str, cwd: Path | None = None, timeout: float = 90) -> str:
         "git", *args, cwd=str(cwd) if cwd else None,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         env={"GIT_TERMINAL_PROMPT": "0", "PATH": "/usr/local/bin:/usr/bin:/bin",
-             "HOME": str(Path.home())},
+             "HOME": str(Path.home()), **GIT_AUTH_ENV},
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)

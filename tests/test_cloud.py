@@ -83,6 +83,28 @@ def test_batch_head_job_request(cloud):
     assert f"'sluice-run': '{run['id']}'" in cfg and "'sluice-user': 'a'" in cfg
 
 
+def test_private_ip_and_private_git_server(cloud, monkeypatch):
+    for k, v in {"SLUICE_BATCH_PRIVATE_IP": "true", "SLUICE_BATCH_SUBNETWORK": "regions/europe-west4/subnetworks/hpc",
+                 "SLUICE_GIT_SERVER": "https://gitlab.acme.org", "SLUICE_SCM_TOKEN": "glpat-SECRET"}.items():
+        monkeypatch.setenv(k, v)
+    ctx = cloud("ingest")
+    fake = FakeSession()
+    ctx.executor._session = fake
+    ctx.store.set("pipelines", "p", {"name": "x", "repo": "https://gitlab.acme.org/team/x.git"})
+    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={"input": "gs://seq/s.csv"}, user="a@lab.org")
+    ctx.engine.dispatch()
+    _, _, body = fake.calls[0]
+    nic = body["allocationPolicy"]["network"]["networkInterfaces"][0]
+    assert nic == {"noExternalIpAddress": True, "subnetwork": "regions/europe-west4/subnetworks/hpc"}
+    # the head job reads the token from Secret Manager; it is never in the request or the bundle
+    assert body["taskGroups"][0]["taskSpec"]["runnables"][0]["environment"]["secretVariables"]["SLUICE_SCM_TOKEN"] \
+        == "projects/p1/secrets/gh-token/versions/latest"
+    bundle = ctx.engine.bundle(ctx.store.get("runs", run["id"]))
+    assert "SECRET" not in repr(body) + repr(bundle)
+    assert "google.batch.usePrivateAddress = true" in bundle["config"]
+    assert bundle["scm"]["platform"] == "gitlab"
+
+
 def test_gcs_event_feeds_trigger(cloud):
     ctx = cloud("ingest")
     client = TestClient(create_app(ctx, heartbeat=False))

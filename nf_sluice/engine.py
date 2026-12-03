@@ -120,6 +120,8 @@ class Engine:
                 lines.append(f"google.batch.subnetwork = {_groovy(s.batch_subnet)}")
             if s.batch_service_account:
                 lines.append(f"google.batch.serviceAccountEmail = {_groovy(s.batch_service_account)}")
+            if s.batch_private_ip:
+                lines.append("google.batch.usePrivateAddress = true")
         elif s.executor:
             lines.append(f"process.executor = {_groovy(s.executor)}")
         if s.work_dir:
@@ -147,6 +149,9 @@ class Engine:
             "params": run.get("params", {}), "profile": run.get("profile", ""),
             "config": self.build_config(run, pipeline), "resume_session": run.get("resume_session"),
             "want_dag": not dag_cached, "runs_uri": run["runs_uri"], "env": env,
+            # which Git server the head job's token is for; the token itself never travels in the
+            # bundle (Batch injects it from Secret Manager, or the local process inherits it)
+            "scm": self.s.scm,
         }
 
     # -- dispatch / reconcile (called from tick) ------------------------------------

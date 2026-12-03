@@ -166,11 +166,16 @@ def main() -> int:
     (WORK / "sluice.config").write_text(bundle["config"])
     env = {**os.environ, "NXF_ANSI_LOG": "false", **bundle.get("env", {})}
     scm_token = os.environ.get("SLUICE_SCM_TOKEN")
-    if scm_token:
-        scm = Path.home() / ".nextflow" / "scm"
-        scm.parent.mkdir(parents=True, exist_ok=True)
-        scm.write_text("providers {\n  github {\n    user = 'x-access-token'\n"
-                       f"    password = '{scm_token}'\n  }}\n}}\n")
+    if scm_token:  # credentials for a private pipeline repository (GitHub, GitLab, ...)
+        from scm import nextflow_scm_file  # scm.py sits next to this file, also in the head image
+        prov = bundle.get("scm") or {"server": "https://github.com", "platform": "github",
+                                     "user": "x-access-token", "name": "github"}
+        # Point Nextflow at the file explicitly: the head image sets NXF_HOME, so the default
+        # location (~/.nextflow/scm) is not reliable.
+        scm_file = WORK / "scm"
+        scm_file.write_text(nextflow_scm_file(prov, scm_token))
+        scm_file.chmod(0o600)
+        env["NXF_SCM_FILE"] = str(scm_file)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Weblog)
     threading.Thread(target=server.serve_forever, daemon=True).start()

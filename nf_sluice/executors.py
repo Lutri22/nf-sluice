@@ -119,8 +119,8 @@ class BatchExecutor:  # pragma: no cover - needs GCP
         alloc: dict = {"instances": [instance]}
         if s.head_service_account:
             alloc["serviceAccount"] = {"email": s.head_service_account}
-        if s.batch_network or s.batch_subnet:
-            nic = {"noExternalIpAddress": False}
+        if s.batch_network or s.batch_subnet or s.batch_private_ip:
+            nic = {"noExternalIpAddress": s.batch_private_ip}
             if s.batch_network:
                 nic["network"] = s.batch_network
             if s.batch_subnet:

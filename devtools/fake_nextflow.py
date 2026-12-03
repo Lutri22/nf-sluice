@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for the `nextflow` binary, for demos and tests without Java/GCP.
 
-It understands just enough of the CLI that nf-cockpit's head job uses
+It understands just enough of the CLI that nf-sluice's head job uses
 (pull, run -preview -with-dag, run -with-weblog ...) and simulates an
 RNA-seq-like pipeline, posting realistic weblog events. Set FAKE_NF_SPEED to
 speed it up (default 1.0 ≈ 30 s per run) and pass --fail_at PROCESS via params
@@ -22,33 +22,33 @@ import uuid
 from pathlib import Path
 
 PROCESSES = [
-    ("NFCORE_DEMO:DEMO:PREPARE_GENOME:GTF2BED", "per_run", 1, 2),
-    ("NFCORE_DEMO:DEMO:FASTQC", "per_sample", 2, 4),
-    ("NFCORE_DEMO:DEMO:TRIMGALORE", "per_sample", 4, 8),
-    ("NFCORE_DEMO:DEMO:ALIGN_STAR:STAR_ALIGN", "per_sample", 8, 32),
-    ("NFCORE_DEMO:DEMO:ALIGN_STAR:SAMTOOLS_SORT", "per_sample", 2, 8),
-    ("NFCORE_DEMO:DEMO:QUANTIFY_SALMON:SALMON_QUANT", "per_sample", 6, 16),
-    ("NFCORE_DEMO:DEMO:MULTIQC", "per_run", 1, 4),
+    ("DEMO:PREPARE_GENOME:GTF2BED", "per_run", 1, 2),
+    ("DEMO:FASTQC", "per_sample", 2, 4),
+    ("DEMO:TRIMGALORE", "per_sample", 4, 8),
+    ("DEMO:ALIGN_STAR:STAR_ALIGN", "per_sample", 8, 32),
+    ("DEMO:ALIGN_STAR:SAMTOOLS_SORT", "per_sample", 2, 8),
+    ("DEMO:QUANTIFY_SALMON:SALMON_QUANT", "per_sample", 6, 16),
+    ("DEMO:MULTIQC", "per_run", 1, 4),
 ]
 MERMAID = """flowchart TB
     subgraph " "
     v0["Channel.fromList"]
     v1["genome.gtf"]
     end
-    subgraph NFCORE_DEMO:DEMO:PREPARE_GENOME
+    subgraph DEMO:PREPARE_GENOME
     v2([GTF2BED])
     end
-    subgraph NFCORE_DEMO:DEMO
+    subgraph DEMO
     v3([FASTQC])
     v4([TRIMGALORE])
     v9(( ))
     v10([MULTIQC])
     end
-    subgraph NFCORE_DEMO:DEMO:ALIGN_STAR
+    subgraph DEMO:ALIGN_STAR
     v5([STAR_ALIGN])
     v6([SAMTOOLS_SORT])
     end
-    subgraph NFCORE_DEMO:DEMO:QUANTIFY_SALMON
+    subgraph DEMO:QUANTIFY_SALMON
     v7([SALMON_QUANT])
     end
     v1 --> v2

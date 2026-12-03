@@ -134,11 +134,11 @@ def put_notifications(body: NotificationsIn, request: Request, user: User = Depe
 @router.post("/settings/notifications/test")
 async def test_notifications(request: Request, user: User = Depends(admin)):
     ctx = C(request)
-    sample = {"id": "test", "status": "failed", "pipeline_name": "nf-cockpit test", "run_name": "test-notification",
+    sample = {"id": "test", "status": "failed", "pipeline_name": "nf-sluice test", "run_name": "test-notification",
               "revision": "", "created_by": user.email, "created_at": time.time() - 754, "started_at": time.time() - 754,
               "completed_at": time.time(), "origin": "manual", "notify_emails": [user.email],
               "failure": {"process": "DEMO:STAR_ALIGN", "tag": "SAMPLE_1", "exit": 137,
-                          "excerpt": "This is a test message from nf-cockpit.\nKilled (out of memory)"}}
+                          "excerpt": "This is a test message from nf-sluice.\nKilled (out of memory)"}}
     problems = await asyncio.to_thread(notify.dispatch, ctx.store, ctx.settings, sample, force=True)
     cfg = notify.get_settings(ctx.store)
     if not (cfg.get("slack_webhook") or cfg.get("gchat_webhook") or cfg.get("email_enabled")):

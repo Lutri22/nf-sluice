@@ -240,7 +240,7 @@ def track_cli_run(body: dict, request: Request, user: User = Depends(operator)):
     Returns the -with-weblog URL to add to your nextflow command."""
     ctx = C(request)
     if ctx.settings.is_cloud:
-        raise HTTPException(400, "In cloud mode launch runs from nf-cockpit so they get a head job")
+        raise HTTPException(400, "In cloud mode launch runs from nf-sluice so they get a head job")
     p = _pipeline(ctx, body.get("pipeline_id", ""))
     run = ctx.engine.create_run(p, user=user.email, origin="cli", revision=body.get("revision", ""))
     ctx.engine.patch_run(run["id"], {"status": "starting", "phase": "waiting for nextflow",
@@ -417,7 +417,7 @@ async def samplesheet_preview(body: SamplesheetPreviewIn, request: Request, user
 async def samplesheet_write(body: SamplesheetWriteIn, request: Request, user: User = Depends(operator)):
     ctx = C(request)
     if not ctx.settings.staging_uri:
-        raise HTTPException(400, "Set COCKPIT_STAGING_URI to save samplesheets")
+        raise HTTPException(400, "Set SLUICE_STAGING_URI to save samplesheets")
     name = re.sub(r"[^A-Za-z0-9_.-]", "_", body.name or "samplesheet")[:60]
     dest = f"{ctx.settings.staging_uri}/samplesheets/{time.strftime('%Y%m%d-%H%M%S')}-{name}.csv"
     text = to_csv(body.rows, body.extra, body.columns)

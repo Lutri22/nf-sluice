@@ -15,7 +15,7 @@ from email.message import EmailMessage
 
 from .ui_text import duration_text
 
-log = logging.getLogger("cockpit.notify")
+log = logging.getLogger("nf_sluice.notify")
 DEFAULTS = {
     "slack_webhook": "", "gchat_webhook": "", "email_enabled": False,
     "events": ["failed"], "recipients": [], "notify_launcher": True,
@@ -70,14 +70,14 @@ def _post_json(url: str, payload: dict) -> None:
 def send_slack(webhook: str, msg: dict) -> None:
     text = f"*{msg['title']}*\n" + "\n".join(msg["lines"])
     if msg["url"]:
-        text += f"\n<{msg['url']}|Open in nf-cockpit>"
+        text += f"\n<{msg['url']}|Open in nf-sluice>"
     _post_json(webhook, {"text": text})
 
 
 def send_gchat(webhook: str, msg: dict) -> None:
     text = f"*{msg['title']}*\n" + "\n".join(msg["lines"])
     if msg["url"]:
-        text += f"\n<{msg['url']}|Open in nf-cockpit>"
+        text += f"\n<{msg['url']}|Open in nf-sluice>"
     _post_json(webhook, {"text": text})
 
 

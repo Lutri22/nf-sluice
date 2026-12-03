@@ -1,4 +1,4 @@
-// Small stroke icon set (24×24, round caps), drawn for nf-cockpit.
+// Small stroke icon set (24×24, round caps), drawn for nf-sluice.
 const P = {
   runs: '<path d="M3 12h3.5l2.5-7 5 14 2.5-7H21"/>',
   pipeline: '<circle cx="6" cy="5.5" r="2.3"/><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="12" r="2.3"/><path d="M6 7.8v8.4M8.2 6.2c5 .6 7.6 2.4 7.8 4.1M8.2 17.8c5-.6 7.6-2.4 7.8-4.1"/>',

@@ -83,7 +83,7 @@ export async function mount(root, { args, params }) {
           <div class="field"><label for="p-rev">Default revision</label><input id="p-rev" value="${p.default_revision}" placeholder="Latest release"></div></div>
         <div class="field"><label for="p-desc">Description</label><input id="p-desc" value="${p.description}"></div>
         <div class="field"><label for="p-prof">Default profile</label><input id="p-prof" value="${p.default_profile}" placeholder="e.g. docker"></div>
-        <div class="field"><label for="p-cfg">Extra Nextflow config for every run</label><textarea id="p-cfg" rows="8">${p.extra_config}</textarea><p class="hint">Resource suggestions you apply are kept here between the nf-cockpit tuning markers.</p></div>
+        <div class="field"><label for="p-cfg">Extra Nextflow config for every run</label><textarea id="p-cfg" rows="8">${p.extra_config}</textarea><p class="hint">Resource suggestions you apply are kept here between the nf-sluice tuning markers.</p></div>
         <div class="form-foot"><button type="button" class="link-danger admin-only" id="p-del">Remove pipeline</button><span class="spacer"></span><button class="primary op-only">Save settings</button></div></form>`);
       $("#pf", el).onsubmit = async (e) => {
         e.preventDefault();

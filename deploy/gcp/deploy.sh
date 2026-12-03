@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy nf-cockpit serverlessly: Cloud Run (UI behind IAP + ingest), Firestore,
+# Deploy nf-sluice serverlessly: Cloud Run (UI behind IAP + ingest), Firestore,
 # per-run Nextflow head jobs on Google Batch, Cloud Scheduler tick, Eventarc
 # bucket triggers. Safe to re-run: existing resources are kept.
 #
@@ -26,12 +26,12 @@ cd "$(dirname "$0")/../.."
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 gcloud config set project "$PROJECT" >/dev/null
 NUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
-REG="$REGION-docker.pkg.dev/$PROJECT/cockpit"
-APP_SA="cockpit-app@$PROJECT.iam.gserviceaccount.com"
-HEAD_SA="cockpit-head@$PROJECT.iam.gserviceaccount.com"
-INV_SA="cockpit-invoker@$PROJECT.iam.gserviceaccount.com"
-INGEST_URL="https://cockpit-ingest-$NUM.$REGION.run.app"
-UI_URL="https://cockpit-$NUM.$REGION.run.app"
+REG="$REGION-docker.pkg.dev/$PROJECT/sluice"
+APP_SA="sluice-app@$PROJECT.iam.gserviceaccount.com"
+HEAD_SA="sluice-head@$PROJECT.iam.gserviceaccount.com"
+INV_SA="sluice-invoker@$PROJECT.iam.gserviceaccount.com"
+INGEST_URL="https://sluice-ingest-$NUM.$REGION.run.app"
+UI_URL="https://sluice-$NUM.$REGION.run.app"
 
 say "Enabling APIs"
 gcloud services enable run.googleapis.com batch.googleapis.com compute.googleapis.com \
@@ -44,20 +44,20 @@ gcloud firestore databases describe --database='(default)' >/dev/null 2>&1 || \
   gcloud firestore databases create --location="$REGION" --type=firestore-native
 gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 || \
   gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access
-cat > /tmp/cockpit-lifecycle.json <<'JSON'
+cat > /tmp/sluice-lifecycle.json <<'JSON'
 {"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30, "matchesPrefix": ["work/"]}}]}
 JSON
-gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/cockpit-lifecycle.json  # work files expire after 30 days
-gcloud artifacts repositories describe cockpit --location="$REGION" >/dev/null 2>&1 || \
-  gcloud artifacts repositories create cockpit --repository-format=docker --location="$REGION"
+gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/sluice-lifecycle.json  # work files expire after 30 days
+gcloud artifacts repositories describe sluice --location="$REGION" >/dev/null 2>&1 || \
+  gcloud artifacts repositories create sluice --repository-format=docker --location="$REGION"
 
 say "Building images"
 gcloud builds submit --config deploy/gcp/cloudbuild.yaml --substitutions="_REGION=$REGION,_NXF_VER=$NXF_VER" .
 
 say "Service accounts and permissions"
-for sa in cockpit-app cockpit-head cockpit-invoker; do
+for sa in sluice-app sluice-head sluice-invoker; do
   gcloud iam service-accounts describe "$sa@$PROJECT.iam.gserviceaccount.com" >/dev/null 2>&1 || \
-    gcloud iam service-accounts create "$sa" --display-name="nf-cockpit ${sa#cockpit-}"
+    gcloud iam service-accounts create "$sa" --display-name="nf-sluice ${sa#sluice-}"
 done
 bind() { gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$1" --role="$2" --condition=None >/dev/null; }
 bind "$APP_SA" roles/datastore.user
@@ -90,45 +90,45 @@ if [ -n "$SCM_SECRET" ]; then
   gcloud secrets add-iam-policy-binding "$SCM_SECRET" --member="serviceAccount:$HEAD_SA" --role=roles/secretmanager.secretAccessor >/dev/null
 fi
 
-ENV="COCKPIT_MODE=cloud,COCKPIT_GCP_PROJECT=$PROJECT,COCKPIT_GCP_REGION=$REGION"
-ENV="$ENV,COCKPIT_WORK_DIR=gs://$BUCKET/work,COCKPIT_CACHE_URI=gs://$BUCKET/cache,COCKPIT_RUNS_URI=gs://$BUCKET/cockpit/runs"
-ENV="$ENV,COCKPIT_STAGING_URI=gs://$BUCKET/cockpit,COCKPIT_INGEST_URL=$INGEST_URL,COCKPIT_HEAD_IMAGE=$REG/head:latest"
-ENV="$ENV,COCKPIT_PUBLIC_URL=$UI_URL,COCKPIT_HEAD_SERVICE_ACCOUNT=$HEAD_SA,COCKPIT_BATCH_SERVICE_ACCOUNT=$HEAD_SA,COCKPIT_NXF_VER=$NXF_VER"
-if [ -n "$SCM_SECRET" ]; then ENV="$ENV,COCKPIT_SCM_SECRET=$SCM_SECRET"; fi
-if [ -n "$BILLING_TABLE" ]; then ENV="$ENV,COCKPIT_BILLING_TABLE=$BILLING_TABLE"; fi
-if [ -n "$SMTP_HOST" ]; then ENV="$ENV,COCKPIT_SMTP_HOST=$SMTP_HOST,COCKPIT_SMTP_USER=$SMTP_USER,COCKPIT_SMTP_FROM=$SMTP_FROM"; fi
+ENV="SLUICE_MODE=cloud,SLUICE_GCP_PROJECT=$PROJECT,SLUICE_GCP_REGION=$REGION"
+ENV="$ENV,SLUICE_WORK_DIR=gs://$BUCKET/work,SLUICE_CACHE_URI=gs://$BUCKET/cache,SLUICE_RUNS_URI=gs://$BUCKET/sluice/runs"
+ENV="$ENV,SLUICE_STAGING_URI=gs://$BUCKET/sluice,SLUICE_INGEST_URL=$INGEST_URL,SLUICE_HEAD_IMAGE=$REG/head:latest"
+ENV="$ENV,SLUICE_PUBLIC_URL=$UI_URL,SLUICE_HEAD_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_BATCH_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_NXF_VER=$NXF_VER"
+if [ -n "$SCM_SECRET" ]; then ENV="$ENV,SLUICE_SCM_SECRET=$SCM_SECRET"; fi
+if [ -n "$BILLING_TABLE" ]; then ENV="$ENV,SLUICE_BILLING_TABLE=$BILLING_TABLE"; fi
+if [ -n "$SMTP_HOST" ]; then ENV="$ENV,SLUICE_SMTP_HOST=$SMTP_HOST,SLUICE_SMTP_USER=$SMTP_USER,SLUICE_SMTP_FROM=$SMTP_FROM"; fi
 SECRET_ARGS=()
 if [ -n "$SMTP_PASSWORD_SECRET" ]; then
   gcloud secrets add-iam-policy-binding "$SMTP_PASSWORD_SECRET" --member="serviceAccount:$APP_SA" --role=roles/secretmanager.secretAccessor >/dev/null
-  SECRET_ARGS=(--set-secrets="COCKPIT_SMTP_PASSWORD=$SMTP_PASSWORD_SECRET:latest")
+  SECRET_ARGS=(--set-secrets="SLUICE_SMTP_PASSWORD=$SMTP_PASSWORD_SECRET:latest")
 fi
 # values containing commas need gcloud's alternate delimiter syntax
-ENV_ARG="^;^${ENV//,/;};COCKPIT_STORAGE_ROOTS=$ROOTS;COCKPIT_ADMINS=$ADMINS"
+ENV_ARG="^;^${ENV//,/;};SLUICE_STORAGE_ROOTS=$ROOTS;SLUICE_ADMINS=$ADMINS"
 
 say "Deploying the ingest service (head jobs, scheduler, bucket events)"
-gcloud run deploy cockpit-ingest --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
-  --no-allow-unauthenticated --set-env-vars="$ENV_ARG;COCKPIT_SERVICE_ROLE=ingest" \
+gcloud run deploy sluice-ingest --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+  --no-allow-unauthenticated --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ingest" \
   --memory=1Gi --cpu=1 --max-instances=5 --timeout=300 "${SECRET_ARGS[@]}"
 for sa in "$HEAD_SA" "$INV_SA"; do
-  gcloud run services add-iam-policy-binding cockpit-ingest --region="$REGION" \
+  gcloud run services add-iam-policy-binding sluice-ingest --region="$REGION" \
     --member="serviceAccount:$sa" --role=roles/run.invoker >/dev/null
 done
 
 say "Deploying the UI behind Identity-Aware Proxy"
-gcloud beta run deploy cockpit --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
-  --no-allow-unauthenticated --iap --set-env-vars="$ENV_ARG;COCKPIT_SERVICE_ROLE=ui;COCKPIT_AUTH=iap" \
+gcloud beta run deploy sluice --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+  --no-allow-unauthenticated --iap --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap" \
   --memory=1Gi --cpu=1 --max-instances=4 --timeout=3600 "${SECRET_ARGS[@]}"
 gcloud services identity create --service=iap.googleapis.com --project="$PROJECT" >/dev/null 2>&1 || true
-gcloud run services add-iam-policy-binding cockpit --region="$REGION" \
+gcloud run services add-iam-policy-binding sluice --region="$REGION" \
   --member="serviceAccount:service-$NUM@gcp-sa-iap.iam.gserviceaccount.com" --role=roles/run.invoker >/dev/null
 if [ -n "$ACCESS" ]; then
   gcloud beta iap web add-iam-policy-binding --member="$ACCESS" --role=roles/iap.httpsResourceAccessor \
-    --region="$REGION" --resource-type=cloud-run --service=cockpit >/dev/null
+    --region="$REGION" --resource-type=cloud-run --service=sluice >/dev/null
 fi
 
 say "Scheduler tick (schedules, queue, health checks) every minute"
-gcloud scheduler jobs describe cockpit-tick --location="$REGION" >/dev/null 2>&1 || \
-  gcloud scheduler jobs create http cockpit-tick --location="$REGION" --schedule="* * * * *" \
+gcloud scheduler jobs describe sluice-tick --location="$REGION" >/dev/null 2>&1 || \
+  gcloud scheduler jobs create http sluice-tick --location="$REGION" --schedule="* * * * *" \
     --uri="$INGEST_URL/internal/tick" --http-method=POST \
     --oidc-service-account-email="$INV_SA" --oidc-token-audience="$INGEST_URL"
 
@@ -138,10 +138,10 @@ if [ ${#DB[@]} -gt 0 ]; then
   bind "$GCS_AGENT" roles/pubsub.publisher
   for b in "${DB[@]}"; do
     loc=$(gcloud storage buckets describe "gs://$b" --format='value(location)' | tr 'A-Z' 'a-z')
-    name="cockpit-gcs-$(echo "$b" | tr -c 'a-z0-9-' '-' | cut -c1-40)"
+    name="sluice-gcs-$(echo "$b" | tr -c 'a-z0-9-' '-' | cut -c1-40)"
     gcloud eventarc triggers describe "$name" --location="$loc" >/dev/null 2>&1 || \
       gcloud eventarc triggers create "$name" --location="$loc" \
-        --destination-run-service=cockpit-ingest --destination-run-region="$REGION" \
+        --destination-run-service=sluice-ingest --destination-run-region="$REGION" \
         --destination-run-path=/internal/gcs-event \
         --event-filters="type=google.cloud.storage.object.v1.finalized" --event-filters="bucket=$b" \
         --service-account="$INV_SA"
@@ -149,8 +149,8 @@ if [ ${#DB[@]} -gt 0 ]; then
 fi
 
 say "Done"
-echo "Open nf-cockpit: $UI_URL"
+echo "Open nf-sluice: $UI_URL"
 if [ -z "$ACCESS" ]; then
   echo "Grant people access: gcloud beta iap web add-iam-policy-binding --member=group:YOU@ORG \\"
-  echo "  --role=roles/iap.httpsResourceAccessor --region=$REGION --resource-type=cloud-run --service=cockpit"
+  echo "  --role=roles/iap.httpsResourceAccessor --region=$REGION --resource-type=cloud-run --service=sluice"
 fi

@@ -253,7 +253,7 @@ export async function mountRun(root, id, { onChange } = {}) {
       renderTuning($("#tune", el), t, { pipelineId: run.pipeline_id, scopeText: "For this run.", onApplied: onChange });
     } catch (e) { $("#tune", el).innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     const b = $("#billed", el);
-    if (!session.me.config.billing) { b.innerHTML = `<p class="faint small">Connect the Cloud Billing export to see the billed amount. Batch resources carry the label <code>cockpit-run=${esc(run.id)}</code>.</p>`; return; }
+    if (!session.me.config.billing) { b.innerHTML = `<p class="faint small">Connect the Cloud Billing export to see the billed amount. Batch resources carry the label <code>sluice-run=${esc(run.id)}</code>.</p>`; return; }
     try {
       const r = await api(`/api/runs/${id}/billing`);
       b.innerHTML = r.error ? `<p class="faint small">${esc(r.error)}</p>` : String(html`<p class="small"><b>${money(r.total)}</b> billed so far (billing data can lag by hours).</p>`);

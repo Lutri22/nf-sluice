@@ -199,4 +199,4 @@ class FirestoreStore(Store):  # pragma: no cover - needs GCP
 def make_store(settings) -> Store:
     if settings.store == "firestore":
         return FirestoreStore(settings.gcp_project, settings.firestore_db)
-    return SqliteStore(settings.data_dir / "cockpit.db")
+    return SqliteStore(settings.data_dir / "sluice.db")

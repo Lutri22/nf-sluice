@@ -1,5 +1,5 @@
 #!/usr/bin/env nextflow
-// Tiny demo pipeline used by nf-cockpit's tests and demo mode.
+// Tiny demo pipeline used by nf-sluice's tests and demo mode.
 params.input = null
 params.outdir = 'results'
 

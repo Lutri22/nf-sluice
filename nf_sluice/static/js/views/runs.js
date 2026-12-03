@@ -93,7 +93,7 @@ export async function mount(root, { args, params }) {
     detailEl.innerHTML = String(html`<div class="detail-empty">
       ${noPipes ? html`<div class="hero-empty">
           <h2>Launch your first pipeline</h2>
-          <p class="muted">Add a Git repository, such as <code>nf-core/rnaseq</code>. nf-cockpit reads its parameter schema and builds the launch form for you.</p>
+          <p class="muted">Add a Git repository, such as <code>nf-core/rnaseq</code>. nf-sluice reads its parameter schema and builds the launch form for you.</p>
           <a class="btn primary op-only" href="#/pipelines?add=1">${ic("plus")} Add a pipeline</a></div>`
         : html`<div class="hero-empty">
           ${ic("runs", { size: 30, cls: "faint" })}

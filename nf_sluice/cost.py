@@ -1,5 +1,5 @@
 """Cost estimation for Google Batch tasks, plus optional actual cost from the
-Cloud Billing export in BigQuery (resources are labelled with cockpit-run)."""
+Cloud Billing export in BigQuery (resources are labelled with sluice-run)."""
 from __future__ import annotations
 
 import time
@@ -63,7 +63,7 @@ def billed_cost(s: Settings, run_id: str) -> dict | None:
     sql = f"""
         SELECT service.description AS service, SUM(cost) AS cost, ANY_VALUE(currency) AS currency
         FROM `{s.billing_table}`, UNNEST(labels) AS l
-        WHERE l.key = 'cockpit-run' AND l.value = @run
+        WHERE l.key = 'sluice-run' AND l.value = @run
         GROUP BY service ORDER BY cost DESC
     """
     job = client.query(sql, job_config=bigquery.QueryJobConfig(

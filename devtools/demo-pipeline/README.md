@@ -1,3 +1,3 @@
 # demo/rnaseq-lite
 
-A demo pipeline bundled with nf-cockpit.
+A demo pipeline bundled with nf-sluice.

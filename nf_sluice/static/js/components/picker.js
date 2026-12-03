@@ -40,7 +40,7 @@ export function pickPath({ kind = "file", start = "", title } = {}) {
       $("#pk-list", m.box).innerHTML = rows.length ? rows.map((e) => `<div class="f" role="option" data-uri="${esc(e.uri)}" data-type="${e.type}" tabindex="0">
         ${icon(e.type === "dir" ? "folder" : "file", { size: 16 })}<span class="fn">${esc(e.name)}</span>
         <span class="sz">${e.type === "file" ? bytes(e.size) : ""}</span><span class="sz">${e.updated ? new Date(e.updated * 1000).toLocaleDateString() : ""}</span></div>`).join("")
-        : `<div class="empty-block"><p class="muted">${cur ? "This folder is empty." : "No buckets are set up for browsing yet. An admin can add them with COCKPIT_STORAGE_ROOTS."}</p></div>`;
+        : `<div class="empty-block"><p class="muted">${cur ? "This folder is empty." : "No buckets are set up for browsing yet. An admin can add them with SLUICE_STORAGE_ROOTS."}</p></div>`;
       $$("#pk-list .f", m.box).forEach((el) => {
         const act = () => {
           if (el.dataset.type === "dir") return open(el.dataset.uri);

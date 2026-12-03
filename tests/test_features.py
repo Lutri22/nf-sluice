@@ -132,7 +132,7 @@ def test_tuning_and_apply(server, pipeline, fastqs):
     assert pt["runs"] >= 1 and not pt["applied"]
     out = call(server, f"/api/pipelines/{pipeline['id']}/tuning/apply", {"config": t["config"]})
     out2 = call(server, f"/api/pipelines/{pipeline['id']}/tuning/apply", {"config": "process { cpus = 1 }"})
-    assert out2["extra_config"].count("nf-cockpit tuning") == 2 and "FASTQC" not in out2["extra_config"]
+    assert out2["extra_config"].count("nf-sluice tuning") == 2 and "FASTQC" not in out2["extra_config"]
     assert call(server, f"/api/pipelines/{pipeline['id']}/tuning")["applied"]
 
 

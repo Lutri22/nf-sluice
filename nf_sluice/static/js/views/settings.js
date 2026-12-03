@@ -33,12 +33,12 @@ export async function mount(root, { args }) {
           <div class="field"><label for="n-gchat">Space webhook URL</label><input id="n-gchat" value="${n.gchat_webhook}" placeholder="https://chat.googleapis.com/v1/spaces/…" spellcheck="false">
           <p class="hint">In the Chat space, open Apps &amp; integrations, then Webhooks.</p></div></fieldset>
         <fieldset class="card"><legend>Email</legend>
-          ${n.email_configured ? "" : html`<div class="notice warn">${ic("info")}<p>Email needs an SMTP server. Set COCKPIT_SMTP_HOST, COCKPIT_SMTP_USER, COCKPIT_SMTP_PASSWORD and COCKPIT_SMTP_FROM, then restart.</p></div>`}
+          ${n.email_configured ? "" : html`<div class="notice warn">${ic("info")}<p>Email needs an SMTP server. Set SLUICE_SMTP_HOST, SLUICE_SMTP_USER, SLUICE_SMTP_PASSWORD and SLUICE_SMTP_FROM, then restart.</p></div>`}
           <label class="switch"><input type="checkbox" id="n-email" ${n.email_enabled ? "checked" : ""}><span></span>Send emails</label>
           <label class="switch"><input type="checkbox" id="n-launcher" ${n.notify_launcher ? "checked" : ""}><span></span>Email the person who launched the run</label>
           <div class="field mt"><label for="n-rcpt">Always email</label><input id="n-rcpt" value="${n.recipients.join(", ")}" placeholder="bioinfo-team@lab.org"></div>
           <p class="hint">People can also tick “Email me when it finishes” when they launch.</p></fieldset>
-        ${!n.public_url ? html`<div class="notice warn">${ic("info")}<p>Set COCKPIT_PUBLIC_URL so messages can link to the run.</p></div>` : ""}
+        ${!n.public_url ? html`<div class="notice warn">${ic("info")}<p>Set SLUICE_PUBLIC_URL so messages can link to the run.</p></div>` : ""}
         <div class="form-foot"><button type="button" id="n-test">${ic("bell", { size: 16 })} Send a test</button><span class="spacer"></span><button class="primary">Save</button></div>
       </form>`);
     const collect = () => ({
@@ -60,7 +60,7 @@ export async function mount(root, { args }) {
   async function people() {
     const users = await api("/api/users");
     const cloud = session.me.config.mode === "cloud";
-    body.innerHTML = String(html`<header class="sb-head"><h2>People</h2><p class="muted">${cloud ? "People sign in with Google through Identity-Aware Proxy. Give them access in IAP first, then set their role here." : "In local mode there's one user with full access. Deploy with IAP to share nf-cockpit with a team."}</p></header>
+    body.innerHTML = String(html`<header class="sb-head"><h2>People</h2><p class="muted">${cloud ? "People sign in with Google through Identity-Aware Proxy. Give them access in IAP first, then set their role here." : "In local mode there's one user with full access. Deploy with IAP to share nf-sluice with a team."}</p></header>
       <div class="card flush">${users.length ? html`<div class="people">${users.map((u) => html`<div class="person"><span class="avatar">${initials(u.email)}</span><span class="grow"><b>${u.email}</b><small class="faint">Last seen ${ago(u.last_seen)}</small></span>
         <select data-email="${u.email}" aria-label="Role for ${u.email}">${["viewer", "operator", "admin"].map((r) => html`<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`)}</select></div>`)}</div>`
         : html`<div class="empty-block"><p class="muted">People appear here after they first sign in.</p></div>`}
@@ -86,7 +86,7 @@ export async function mount(root, { args }) {
       ["Work directory", c.work_dir || "Nextflow default"], ["Spot VMs", c.spot ? "Yes" : "No"], ["Browsable storage", c.storage_roots.join(", ") || "None"],
       ["Samplesheets saved to", c.staging_uri || "Not set"], ["Runs at once", c.max_concurrent_runs], ["Billing export", c.billing ? "Connected" : "Not connected"],
       ["Price per vCPU hour", `$${c.prices.vcpu_hour}`], ["Price per GB hour", `$${c.prices.gb_hour}`]];
-    body.innerHTML = String(html`<header class="sb-head"><h2>System</h2><p class="muted">Set with COCKPIT_* environment variables; restart to change.</p></header>
+    body.innerHTML = String(html`<header class="sb-head"><h2>System</h2><p class="muted">Set with SLUICE_* environment variables; restart to change.</p></header>
       <div class="card"><dl class="facts wide">${rows.map(([k, v]) => html`<dt>${k}</dt><dd class="${/directory|storage|saved/.test(k) ? "mono small" : ""}">${v}</dd>`)}</dl></div>`);
   }
 

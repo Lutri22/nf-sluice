@@ -32,6 +32,18 @@ def _label(value: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "-", (value or "").lower())[:63] or "none"
 
 
+def failure_message(failure: dict | None, msg: str) -> str:
+    """Run error text that names the failing task. Real Nextflow's final message is often just the
+    task's last stderr line, which on its own doesn't say what failed."""
+    msg = (msg or "").strip()
+    proc = ((failure or {}).get("process") or "").split(":")[-1]
+    if not proc or proc in msg:
+        return msg[-4000:]
+    who = f"{proc} ({failure['tag']})" if failure.get("tag") else proc
+    code = f" with exit code {failure['exit']}" if failure.get("exit") not in (None, "") else ""
+    return (f"{who} failed{code}" + (f": {msg}" if msg else ""))[-4000:]
+
+
 def _groovy(value: str) -> str:
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
@@ -242,6 +254,8 @@ class Engine:
                 summary = None
             if summary:
                 fields["failure"] = summary
+                fields["error_message"] = failure_message(summary, fields.get("error_message") or
+                                                          run.get("error_message") or "")
         self.patch_run(run_id, fields)
         if newly_done:
             notify.dispatch_async(self.store, self.s, {**run, **fields, "id": run_id})
@@ -286,7 +300,10 @@ class Engine:
                 fields.update({"stats": meta.get("stats"), "duration_ms": meta.get("duration"),
                                "phase": status})
                 if meta.get("errorMessage"):
-                    fields["error_message"] = str(meta["errorMessage"])[-4000:]
+                    # this event can arrive after the run was already finished; keep the failing
+                    # task's name in front either way
+                    fresh = self.store.get("runs", run["id"]) or run
+                    fields["error_message"] = failure_message(fresh.get("failure"), str(meta["errorMessage"]))
                 fields["_final"] = status
         final = fields.pop("_final", None)
         fields["counts"] = counts

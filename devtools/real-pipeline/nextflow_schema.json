@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nf-sluice/real-pipeline parameters",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "required": ["input", "outdir"],
+      "properties": {
+        "input": {"type": "string", "format": "file-path", "exists": true, "description": "Samplesheet with sample and fastq_1 columns."},
+        "outdir": {"type": "string", "format": "directory-path", "description": "Where results go."}
+      }
+    },
+    "testing": {
+      "title": "Testing",
+      "type": "object",
+      "properties": {
+        "fail_at": {"type": "string", "default": "", "hidden": true, "description": "Process to make fail on purpose."}
+      }
+    }
+  },
+  "allOf": [{"$ref": "#/$defs/input_output_options"}, {"$ref": "#/$defs/testing"}]
+}

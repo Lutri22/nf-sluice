@@ -154,6 +154,39 @@ class _Weblog(BaseHTTPRequestHandler):
         pass
 
 
+_CACHED_SEEN: set[str] = set()
+
+
+def queue_cached_tasks(trace_file: Path) -> int:
+    """Nextflow's weblog doesn't announce tasks reused from the cache on -resume, but its trace
+    file lists them as CACHED. Pass those on as task events so the run view shows them."""
+    try:
+        lines = trace_file.read_text().splitlines()
+    except OSError:
+        return 0
+    if len(lines) < 2:
+        return 0
+    cols = lines[0].split("\t")
+    added = 0
+    for line in lines[1:]:
+        row = dict(zip(cols, line.split("\t")))
+        tid = row.get("task_id", "")
+        if row.get("status") != "CACHED" or not tid.isdigit() or tid in _CACHED_SEEN:
+            continue
+        _CACHED_SEEN.add(tid)
+        name = row.get("name", "")
+        process, _, tag = name.partition(" (")
+        trace = {"task_id": int(tid), "name": name, "process": process, "status": "CACHED",
+                 "hash": row.get("hash"), "native_id": row.get("native_id")}
+        if tag.endswith(")"):
+            trace["tag"] = tag[:-1]
+        if (row.get("exit") or "").lstrip("-").isdigit():
+            trace["exit"] = int(row["exit"])
+        EVENTS.put({"event": "process_completed", "trace": trace})
+        added += 1
+    return added
+
+
 def _forward_loop(stop: threading.Event) -> None:
     while not (stop.is_set() and EVENTS.empty()):
         batch = []
@@ -168,6 +201,24 @@ def _forward_loop(stop: threading.Event) -> None:
                 api("/events", batch)
             except Exception as exc:
                 log(f"dropping {len(batch)} events: {exc}")
+
+
+def checkout_local(repo: str, rev: str) -> str:
+    """Check out one revision (tag, branch or commit) of a local Git repository into the launch
+    folder. The path stays the same for every run of a lineage, which keeps -resume working."""
+    dest = WORK / "pipeline"
+    if dest.exists():
+        shutil.rmtree(dest)
+    git = ["git", "-c", "advice.detachedHead=false"]
+    r = subprocess.run(git + ["clone", "--quiet", "--depth", "1", "--branch", rev, f"file://{Path(repo).resolve()}",
+                              str(dest)], capture_output=True, text=True)
+    if r.returncode != 0:  # a commit SHA: full clone, then check it out
+        if dest.exists():
+            shutil.rmtree(dest)
+        subprocess.run(git + ["clone", "--quiet", str(Path(repo).resolve()), str(dest)],
+                       check=True, capture_output=True, text=True)
+        subprocess.run(git + ["checkout", "--quiet", rev], cwd=dest, check=True, capture_output=True, text=True)
+    return str(dest)
 
 
 # -- main --------------------------------------------------------------------------
@@ -196,7 +247,14 @@ def main() -> int:
 
     repo, rev = bundle["repo"], bundle.get("revision") or ""
     common = ["-params-file", str(WORK / "params.json"), "-c", str(WORK / "sluice.config")]
-    if rev:
+    if rev and Path(repo).exists():
+        # Nextflow refuses -r for a local folder, so run a checkout of that revision instead
+        try:
+            repo = checkout_local(repo, rev)
+        except subprocess.CalledProcessError as exc:
+            api("/exit", {"exit_code": 1, "error": f"could not check out {rev}: {(exc.stderr or '').strip()[-600:]}"})
+            return 1
+    elif rev:
         common = ["-r", rev, *common]
     if bundle.get("profile"):
         common += ["-profile", bundle["profile"]]
@@ -249,6 +307,7 @@ def main() -> int:
         if now - last_sync > 15:
             last_sync = now
             sync_logs()
+            queue_cached_tasks(WORK / "trace.txt")
             try:
                 ctl = api("/control") or {}
             except Exception:
@@ -263,6 +322,7 @@ def main() -> int:
 
     code = proc.wait()
     time.sleep(1)
+    queue_cached_tasks(WORK / "trace.txt")  # before the forwarder stops, so they're sent
     stop.set()
     forwarder.join(timeout=60)
     console.close()

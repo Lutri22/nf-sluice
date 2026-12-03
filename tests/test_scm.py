@@ -57,14 +57,17 @@ def test_each_repository_gets_the_most_specific_credential(url, expected):
     assert (cred.name if cred else None) == expected
 
 
-def test_git_sends_a_token_only_to_its_own_repository():
+def test_git_sends_a_token_only_to_its_own_repository(tmp_path):
     reg, fetched = registry()
     env = reg.git_env("https://gitlab.acme.org/genomics/rnaseq")
     assert fetched == ["projects/p1/secrets/git-rnaseq/versions/latest"]
 
     def header_for(url):
-        r = subprocess.run(["git", "config", "--get-urlmatch", "http.extraheader", url],
-                           env={**os.environ, **env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+        # Run outside any repository and ignore global/system config, so git sees only what
+        # nf-sluice sets (a CI checkout, for one, keeps its own GitHub header in .git/config).
+        r = subprocess.run(["git", "config", "--get-urlmatch", "http.extraheader", url], cwd=tmp_path,
+                           env={**os.environ, **env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                                "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
                            capture_output=True, text=True)
         return r.stdout.strip()
 

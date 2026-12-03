@@ -14,6 +14,9 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .scm import ScmConfigError
+from .scm import provider as scm_provider
+
 
 def _load_dotenv(path: Path) -> None:
     if not path.is_file():
@@ -95,6 +98,17 @@ class Settings:
     smtp_tls: bool = True
     # Extra Host names accepted with SLUICE_AUTH=none (localhost is always allowed)
     allowed_hosts: list[str] = field(default_factory=list)
+    # Private pipeline repositories (see scm.py)
+    git_server: str = "https://github.com"
+    git_platform: str = ""
+    git_user: str = ""
+    scm_token: str = field(default="", repr=False)  # never logged or sent to the browser
+    # Batch VMs without public IPs (needs Cloud NAT or Private Google Access on the subnet)
+    batch_private_ip: bool = False
+
+    @property
+    def scm(self) -> dict:
+        return scm_provider(self.git_server, self.git_platform, self.git_user)
 
     @property
     def is_cloud(self) -> bool:
@@ -169,7 +183,16 @@ def load_settings() -> Settings:
         smtp_from=_env("SLUICE_SMTP_FROM"),
         smtp_tls=_bool("SLUICE_SMTP_TLS", True),
         allowed_hosts=[h.lower() for h in _list("SLUICE_ALLOWED_HOSTS")],
+        git_server=_env("SLUICE_GIT_SERVER", "https://github.com"),
+        git_platform=_env("SLUICE_GIT_PLATFORM"),
+        git_user=_env("SLUICE_GIT_USER"),
+        scm_token=_env("SLUICE_SCM_TOKEN"),
+        batch_private_ip=_bool("SLUICE_BATCH_PRIVATE_IP", False),
     )
+    try:
+        s.scm  # fail at start-up, not on the first launch, if the Git server settings are wrong
+    except ScmConfigError as exc:
+        raise RuntimeError(str(exc)) from exc
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.repos_dir.mkdir(parents=True, exist_ok=True)
     if not s.runs_uri.startswith("gs://") and s.runs_uri:

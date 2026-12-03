@@ -212,7 +212,9 @@ def main(argv):
             t.update(status="FAILED" if failed else ("ABORTED" if stop else "COMPLETED"), complete=now_ms(),
                      realtime=rt, duration=now_ms() - t["submit"], exit=137 if failed else 0,
                      **{"%cpu": round(min(t["cpus"], cores * random.uniform(0.85, 1.05)) * 100, 1),
-                        "peak_rss": int(t["memory"] * min(0.99, mem_frac * random.uniform(0.9, 1.05)))})
+                        # small jitter only: each process's memory profile (e.g. STAR_ALIGN close to
+                        # its limit) must hold on every run, or the right-sizing verdicts flip at random
+                        "peak_rss": int(t["memory"] * min(0.99, mem_frac * random.uniform(0.97, 1.03)))})
             write_task_files(t, failed)
             post(url, {"runName": name, "runId": session, "event": "process_completed", "trace": t})
             if failed:

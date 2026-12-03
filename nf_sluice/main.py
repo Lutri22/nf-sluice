@@ -17,6 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from .automation import Automation
 from .engine import Engine
 from .executors import make_executor
+from .pipelines import configure_git_auth
+from .scm import git_env
 from .security import LOCAL_HOSTS, RequestGuard
 from .settings import Settings, load_settings
 from .storage import Storage
@@ -41,6 +43,7 @@ def build_context(settings: Settings | None = None, store: Store | None = None) 
     st = store or make_store(s)
     ex = make_executor(s)
     eng = Engine(s, st, ex)
+    configure_git_auth(git_env(s.scm, s.scm_token))  # private pipeline repos (see scm.py)
     storage = Storage(s.storage_roots + ([s.staging_uri] if s.staging_uri else []))
     return Context(s, st, ex, eng, storage, Automation(eng, storage))
 

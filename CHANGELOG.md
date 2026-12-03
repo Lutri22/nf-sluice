@@ -17,6 +17,13 @@ The first public release.
 - Google sign-in through IAP, with viewer, operator and admin roles and an audit log.
 - Three ways to run it: locally, on an existing VM, or serverless on Cloud Run and Google Batch.
 - A REST API for everything the UI does.
+- Private pipeline repositories on GitHub, GitLab (including self-hosted), Bitbucket, Gitea and Azure Repos. One read-only token from Secret Manager is used by both the app and the head jobs.
+- Batch VMs without public IPs (`SLUICE_BATCH_PRIVATE_IP`), and a separate Firestore database (`SLUICE_FIRESTORE_DB`).
+- A step-by-step guide for setting nf-sluice up by hand in an existing or corporate project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
+
+### Changed
+
+- `deploy/gcp/deploy.sh` is now safe in projects with other workloads. Everything it creates is named after `NAME`, it uses its own Firestore database and a folder in `BUCKET`, it only sets lifecycle rules on a bucket it creates itself, and it can reuse an existing service account (`HEAD_SA`).
 
 ### Security
 

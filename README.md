@@ -146,13 +146,19 @@ ACCESS=group:bioinfo@lab.org ADMINS=me@lab.org \
 
 The script is safe to re-run. It:
 
-- enables the APIs and creates Firestore, the bucket (work files expire after 30 days), the image registry and three least-privilege service accounts;
+- enables the APIs and creates nf-sluice's own Firestore database, the bucket if it doesn't exist (work files expire after 30 days), the image registry and three least-privilege service accounts;
 - builds the images and deploys both Cloud Run services, with the UI behind IAP;
 - creates the Cloud Scheduler tick and an Eventarc trigger for each data bucket.
 
+In a project that already runs other things, everything it creates is named after `NAME` (default `sluice`). It keeps its files in a `PREFIX` folder inside `BUCKET`, and it leaves an existing bucket's settings alone.
+
+**Setting it up by hand in an existing or corporate project?** Follow [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md). It covers each step with `gcloud`, including private GitLab repositories, VPCs without public IPs, and existing service accounts.
+
 | Option | How |
 |---|---|
-| Private pipeline repositories | Put a GitHub token in Secret Manager and pass `SCM_SECRET=name` |
+| Private pipeline repositories | Put a read-only token in Secret Manager and pass `SCM_SECRET=name`. For GitLab or another private server, also pass `GIT_SERVER=https://gitlab.acme.com` |
+| Existing network | `BATCH_NETWORK`, `BATCH_SUBNETWORK`, and `BATCH_PRIVATE_IP=true` for VMs without public IPs (needs Cloud NAT) |
+| Existing head-job service account | `HEAD_SA=nextflow@my-proj.iam.gserviceaccount.com` |
 | Actual billed cost | Turn on the detailed billing export to BigQuery and pass `BILLING_TABLE=project.dataset.table` |
 | Email notifications | Pass `SMTP_HOST`, `SMTP_USER`, `SMTP_FROM` and `SMTP_PASSWORD_SECRET` (a Secret Manager secret) |
 | Slack / Google Chat | Set the webhooks in the app under **Settings → Notifications** |
@@ -174,6 +180,10 @@ All settings are `SLUICE_*` environment variables; [`.env.example`](.env.example
 | `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`) or `iap` |
 | `SLUICE_IAP_AUDIENCE` | Required with `iap`: the audience IAP signs tokens for. `deploy.sh` sets it. |
 | `SLUICE_ALLOWED_HOSTS` | With `none`: extra host names to answer besides `localhost` (see [Security](#security)) |
+| `SLUICE_GIT_SERVER`, `SLUICE_GIT_PLATFORM`, `SLUICE_GIT_USER` | Private Git server for pipelines, e.g. `https://gitlab.acme.com` and `gitlab` (default GitHub) |
+| `SLUICE_SCM_TOKEN`, `SLUICE_SCM_SECRET` | Its token: given directly to the app, and as a Secret Manager secret to head jobs |
+| `SLUICE_FIRESTORE_DB` | Firestore database to use; default `(default)` |
+| `SLUICE_BATCH_NETWORK`, `SLUICE_BATCH_SUBNETWORK`, `SLUICE_BATCH_PRIVATE_IP` | VPC for Batch VMs, and whether they get public IPs |
 | `SLUICE_ADMINS`, `SLUICE_DEFAULT_ROLE` | Bootstrap admins, and the role given to new users |
 | `SLUICE_PRICE_*`, `SLUICE_SPOT_FACTOR` | Inputs for the cost estimate; set them to your region's prices |
 | `SLUICE_HEAD_MACHINE_TYPE`, `SLUICE_HEAD_NXF_OPTS` | Head job size; default `e2-standard-2` with a 3 GB JVM heap |

@@ -6,11 +6,24 @@
 #   PROJECT=my-proj REGION=europe-west1 BUCKET=my-proj-nextflow \
 #   DATA_BUCKETS=sequencer-output,reference-data ACCESS=group:bioinfo@lab.org \
 #   ./deploy/gcp/deploy.sh
+#
+# In a project that already has other workloads, everything it creates is named after
+# NAME (default "sluice"), it uses its own Firestore database and a PREFIX folder in
+# BUCKET, and it leaves existing buckets' settings alone. For a fully manual setup, see
+# docs/deploy-gcp-corporate.md.
 set -euo pipefail
 
 : "${PROJECT:?set PROJECT}"
 : "${BUCKET:?set BUCKET (work dir, logs, samplesheets; created if missing)}"
 REGION="${REGION:-europe-west1}"
+NAME="${NAME:-sluice}"                  # prefix for every service, account and job this script creates
+FIRESTORE_DB="${FIRESTORE_DB:-$NAME}"   # nf-sluice gets its own Firestore database, separate from yours
+PREFIX="${PREFIX:-$NAME}"               # folder inside BUCKET for nf-sluice's files
+HEAD_SA="${HEAD_SA:-}"                  # reuse an existing service account for head and task jobs
+GIT_SERVER="${GIT_SERVER:-}"            # private Git server, e.g. https://gitlab.acme.org (default GitHub)
+GIT_PLATFORM="${GIT_PLATFORM:-}"; GIT_USER="${GIT_USER:-}"
+BATCH_NETWORK="${BATCH_NETWORK:-}"; BATCH_SUBNETWORK="${BATCH_SUBNETWORK:-}"
+BATCH_PRIVATE_IP="${BATCH_PRIVATE_IP:-false}"   # true: no public IPs on Batch VMs (needs Cloud NAT)
 DATA_BUCKETS="${DATA_BUCKETS:-}"        # comma-separated buckets people may browse / watch
 RESULTS_BUCKETS="${RESULTS_BUCKETS:-}"  # comma-separated buckets pipelines write results to
 ACCESS="${ACCESS:-}"                    # e.g. group:bioinfo@lab.org or user:me@lab.org
@@ -26,12 +39,14 @@ cd "$(dirname "$0")/../.."
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 gcloud config set project "$PROJECT" >/dev/null
 NUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
-REG="$REGION-docker.pkg.dev/$PROJECT/sluice"
-APP_SA="sluice-app@$PROJECT.iam.gserviceaccount.com"
-HEAD_SA="sluice-head@$PROJECT.iam.gserviceaccount.com"
-INV_SA="sluice-invoker@$PROJECT.iam.gserviceaccount.com"
-INGEST_URL="https://sluice-ingest-$NUM.$REGION.run.app"
-UI_URL="https://sluice-$NUM.$REGION.run.app"
+REG="$REGION-docker.pkg.dev/$PROJECT/$NAME"
+APP_SA="$NAME-app@$PROJECT.iam.gserviceaccount.com"
+CREATE_HEAD_SA=0
+if [ -z "$HEAD_SA" ]; then HEAD_SA="$NAME-head@$PROJECT.iam.gserviceaccount.com"; CREATE_HEAD_SA=1; fi
+INV_SA="$NAME-invoker@$PROJECT.iam.gserviceaccount.com"
+UI_SERVICE="$NAME"; INGEST_SERVICE="$NAME-ingest"
+INGEST_URL="https://$INGEST_SERVICE-$NUM.$REGION.run.app"
+UI_URL="https://$UI_SERVICE-$NUM.$REGION.run.app"
 
 say "Enabling APIs"
 gcloud services enable run.googleapis.com batch.googleapis.com compute.googleapis.com \
@@ -40,24 +55,31 @@ gcloud services enable run.googleapis.com batch.googleapis.com compute.googleapi
   secretmanager.googleapis.com pubsub.googleapis.com storage.googleapis.com
 
 say "Firestore, bucket, image registry"
-gcloud firestore databases describe --database='(default)' >/dev/null 2>&1 || \
-  gcloud firestore databases create --location="$REGION" --type=firestore-native
-gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 || \
+gcloud firestore databases describe --database="$FIRESTORE_DB" >/dev/null 2>&1 || \
+  gcloud firestore databases create --database="$FIRESTORE_DB" --location="$REGION" --type=firestore-native
+if gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1; then
+  echo "Using existing bucket gs://$BUCKET (its settings and lifecycle rules are left unchanged)"
+else
   gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access
-cat > /tmp/sluice-lifecycle.json <<'JSON'
-{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30, "matchesPrefix": ["work/"]}}]}
+  # only on a bucket created here: this replaces the bucket's whole lifecycle configuration
+  cat > "/tmp/$NAME-lifecycle.json" <<JSON
+{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30, "matchesPrefix": ["$PREFIX/work/"]}}]}
 JSON
-gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/sluice-lifecycle.json  # work files expire after 30 days
-gcloud artifacts repositories describe sluice --location="$REGION" >/dev/null 2>&1 || \
-  gcloud artifacts repositories create sluice --repository-format=docker --location="$REGION"
+  gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="/tmp/$NAME-lifecycle.json"  # work files expire after 30 days
+fi
+gcloud artifacts repositories describe "$NAME" --location="$REGION" >/dev/null 2>&1 || \
+  gcloud artifacts repositories create "$NAME" --repository-format=docker --location="$REGION"
 
 say "Building images"
-gcloud builds submit --config deploy/gcp/cloudbuild.yaml --substitutions="_REGION=$REGION,_NXF_VER=$NXF_VER" .
+gcloud builds submit --config deploy/gcp/cloudbuild.yaml \
+  --substitutions="_REGION=$REGION,_REPO=$NAME,_NXF_VER=$NXF_VER" .
 
 say "Service accounts and permissions"
-for sa in sluice-app sluice-head sluice-invoker; do
+ACCOUNTS=("$NAME-app" "$NAME-invoker")
+if [ "$CREATE_HEAD_SA" = 1 ]; then ACCOUNTS+=("$NAME-head"); fi
+for sa in "${ACCOUNTS[@]}"; do
   gcloud iam service-accounts describe "$sa@$PROJECT.iam.gserviceaccount.com" >/dev/null 2>&1 || \
-    gcloud iam service-accounts create "$sa" --display-name="nf-sluice ${sa#sluice-}"
+    gcloud iam service-accounts create "$sa" --display-name="nf-sluice ${sa#"$NAME"-}"
 done
 bind() { gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$1" --role="$2" --condition=None >/dev/null; }
 bind "$APP_SA" roles/datastore.user
@@ -73,7 +95,7 @@ gcloud iam service-accounts add-iam-policy-binding "$HEAD_SA" --member="serviceA
 gcloud iam service-accounts add-iam-policy-binding "$HEAD_SA" --member="serviceAccount:$HEAD_SA" --role=roles/iam.serviceAccountUser >/dev/null
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$APP_SA" --role=roles/storage.objectAdmin >/dev/null
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$HEAD_SA" --role=roles/storage.objectAdmin >/dev/null
-ROOTS="gs://$BUCKET/"
+ROOTS="gs://$BUCKET/$PREFIX/"
 IFS=',' read -ra DB <<< "$DATA_BUCKETS"
 for b in "${DB[@]}"; do
   gcloud storage buckets add-iam-policy-binding "gs://$b" --member="serviceAccount:$APP_SA" --role=roles/storage.objectViewer >/dev/null
@@ -86,50 +108,63 @@ for b in "${RB[@]}"; do
   gcloud storage buckets add-iam-policy-binding "gs://$b" --member="serviceAccount:$APP_SA" --role=roles/storage.objectViewer >/dev/null
   ROOTS="$ROOTS,gs://$b/"
 done
+SECRETS=""   # Cloud Run --set-secrets entries
 if [ -n "$SCM_SECRET" ]; then
-  gcloud secrets add-iam-policy-binding "$SCM_SECRET" --member="serviceAccount:$HEAD_SA" --role=roles/secretmanager.secretAccessor >/dev/null
+  # head jobs pull the pipeline; the app lists its releases and reads its schema
+  for sa in "$HEAD_SA" "$APP_SA"; do
+    gcloud secrets add-iam-policy-binding "$SCM_SECRET" --member="serviceAccount:$sa" --role=roles/secretmanager.secretAccessor >/dev/null
+  done
+  SECRETS="SLUICE_SCM_TOKEN=$SCM_SECRET:latest"
 fi
 
-ENV="SLUICE_MODE=cloud,SLUICE_GCP_PROJECT=$PROJECT,SLUICE_GCP_REGION=$REGION"
-ENV="$ENV,SLUICE_WORK_DIR=gs://$BUCKET/work,SLUICE_CACHE_URI=gs://$BUCKET/cache,SLUICE_RUNS_URI=gs://$BUCKET/sluice/runs"
-ENV="$ENV,SLUICE_STAGING_URI=gs://$BUCKET/sluice,SLUICE_INGEST_URL=$INGEST_URL,SLUICE_HEAD_IMAGE=$REG/head:latest"
+W="gs://$BUCKET/$PREFIX"
+ENV="SLUICE_MODE=cloud,SLUICE_GCP_PROJECT=$PROJECT,SLUICE_GCP_REGION=$REGION,SLUICE_FIRESTORE_DB=$FIRESTORE_DB"
+ENV="$ENV,SLUICE_WORK_DIR=$W/work,SLUICE_CACHE_URI=$W/cache,SLUICE_RUNS_URI=$W/runs"
+ENV="$ENV,SLUICE_STAGING_URI=$W,SLUICE_INGEST_URL=$INGEST_URL,SLUICE_HEAD_IMAGE=$REG/head:latest"
 ENV="$ENV,SLUICE_PUBLIC_URL=$UI_URL,SLUICE_HEAD_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_BATCH_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_NXF_VER=$NXF_VER"
 if [ -n "$SCM_SECRET" ]; then ENV="$ENV,SLUICE_SCM_SECRET=$SCM_SECRET"; fi
+if [ -n "$GIT_SERVER" ]; then ENV="$ENV,SLUICE_GIT_SERVER=$GIT_SERVER"; fi
+if [ -n "$GIT_PLATFORM" ]; then ENV="$ENV,SLUICE_GIT_PLATFORM=$GIT_PLATFORM"; fi
+if [ -n "$GIT_USER" ]; then ENV="$ENV,SLUICE_GIT_USER=$GIT_USER"; fi
+if [ -n "$BATCH_NETWORK" ]; then ENV="$ENV,SLUICE_BATCH_NETWORK=$BATCH_NETWORK"; fi
+if [ -n "$BATCH_SUBNETWORK" ]; then ENV="$ENV,SLUICE_BATCH_SUBNETWORK=$BATCH_SUBNETWORK"; fi
+if [ "$BATCH_PRIVATE_IP" = true ]; then ENV="$ENV,SLUICE_BATCH_PRIVATE_IP=true"; fi
 if [ -n "$BILLING_TABLE" ]; then ENV="$ENV,SLUICE_BILLING_TABLE=$BILLING_TABLE"; fi
 if [ -n "$SMTP_HOST" ]; then ENV="$ENV,SLUICE_SMTP_HOST=$SMTP_HOST,SLUICE_SMTP_USER=$SMTP_USER,SLUICE_SMTP_FROM=$SMTP_FROM"; fi
-SECRET_ARGS=()
 if [ -n "$SMTP_PASSWORD_SECRET" ]; then
   gcloud secrets add-iam-policy-binding "$SMTP_PASSWORD_SECRET" --member="serviceAccount:$APP_SA" --role=roles/secretmanager.secretAccessor >/dev/null
-  SECRET_ARGS=(--set-secrets="SLUICE_SMTP_PASSWORD=$SMTP_PASSWORD_SECRET:latest")
+  SECRETS="${SECRETS:+$SECRETS,}SLUICE_SMTP_PASSWORD=$SMTP_PASSWORD_SECRET:latest"
 fi
+SECRET_ARGS=()
+if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets="$SECRETS"); fi
 # values containing commas need gcloud's alternate delimiter syntax
 ENV_ARG="^;^${ENV//,/;};SLUICE_STORAGE_ROOTS=$ROOTS;SLUICE_ADMINS=$ADMINS"
 
 say "Deploying the ingest service (head jobs, scheduler, bucket events)"
-gcloud run deploy sluice-ingest --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+gcloud run deploy "$INGEST_SERVICE" --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
   --no-allow-unauthenticated --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ingest" \
   --memory=1Gi --cpu=1 --max-instances=5 --timeout=300 "${SECRET_ARGS[@]}"
 for sa in "$HEAD_SA" "$INV_SA"; do
-  gcloud run services add-iam-policy-binding sluice-ingest --region="$REGION" \
+  gcloud run services add-iam-policy-binding "$INGEST_SERVICE" --region="$REGION" \
     --member="serviceAccount:$sa" --role=roles/run.invoker >/dev/null
 done
 
 say "Deploying the UI behind Identity-Aware Proxy"
-gcloud beta run deploy sluice --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+gcloud beta run deploy "$UI_SERVICE" --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
   --no-allow-unauthenticated --iap \
-  --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap;SLUICE_IAP_AUDIENCE=/projects/$NUM/locations/$REGION/services/sluice" \
+  --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap;SLUICE_IAP_AUDIENCE=/projects/$NUM/locations/$REGION/services/$UI_SERVICE" \
   --memory=1Gi --cpu=1 --max-instances=4 --timeout=3600 "${SECRET_ARGS[@]}"
 gcloud services identity create --service=iap.googleapis.com --project="$PROJECT" >/dev/null 2>&1 || true
-gcloud run services add-iam-policy-binding sluice --region="$REGION" \
+gcloud run services add-iam-policy-binding "$UI_SERVICE" --region="$REGION" \
   --member="serviceAccount:service-$NUM@gcp-sa-iap.iam.gserviceaccount.com" --role=roles/run.invoker >/dev/null
 if [ -n "$ACCESS" ]; then
   gcloud beta iap web add-iam-policy-binding --member="$ACCESS" --role=roles/iap.httpsResourceAccessor \
-    --region="$REGION" --resource-type=cloud-run --service=sluice >/dev/null
+    --region="$REGION" --resource-type=cloud-run --service="$UI_SERVICE" >/dev/null
 fi
 
 say "Scheduler tick (schedules, queue, health checks) every minute"
-gcloud scheduler jobs describe sluice-tick --location="$REGION" >/dev/null 2>&1 || \
-  gcloud scheduler jobs create http sluice-tick --location="$REGION" --schedule="* * * * *" \
+gcloud scheduler jobs describe "$NAME-tick" --location="$REGION" >/dev/null 2>&1 || \
+  gcloud scheduler jobs create http "$NAME-tick" --location="$REGION" --schedule="* * * * *" \
     --uri="$INGEST_URL/internal/tick" --http-method=POST \
     --oidc-service-account-email="$INV_SA" --oidc-token-audience="$INGEST_URL"
 
@@ -139,10 +174,10 @@ if [ ${#DB[@]} -gt 0 ]; then
   bind "$GCS_AGENT" roles/pubsub.publisher
   for b in "${DB[@]}"; do
     loc=$(gcloud storage buckets describe "gs://$b" --format='value(location)' | tr 'A-Z' 'a-z')
-    name="sluice-gcs-$(echo "$b" | tr -c 'a-z0-9-' '-' | cut -c1-40)"
+    name="$NAME-gcs-$(echo "$b" | tr -c 'a-z0-9-' '-' | cut -c1-40)"
     gcloud eventarc triggers describe "$name" --location="$loc" >/dev/null 2>&1 || \
       gcloud eventarc triggers create "$name" --location="$loc" \
-        --destination-run-service=sluice-ingest --destination-run-region="$REGION" \
+        --destination-run-service="$INGEST_SERVICE" --destination-run-region="$REGION" \
         --destination-run-path=/internal/gcs-event \
         --event-filters="type=google.cloud.storage.object.v1.finalized" --event-filters="bucket=$b" \
         --service-account="$INV_SA"
@@ -153,5 +188,5 @@ say "Done"
 echo "Open nf-sluice: $UI_URL"
 if [ -z "$ACCESS" ]; then
   echo "Grant people access: gcloud beta iap web add-iam-policy-binding --member=group:YOU@ORG \\"
-  echo "  --role=roles/iap.httpsResourceAccessor --region=$REGION --resource-type=cloud-run --service=sluice"
+  echo "  --role=roles/iap.httpsResourceAccessor --region=$REGION --resource-type=cloud-run --service=$UI_SERVICE"
 fi

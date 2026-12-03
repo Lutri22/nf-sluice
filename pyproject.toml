@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nf-sluice"
+dynamic = ["version"]
+description = "Launch, schedule and watch Nextflow pipelines from your browser"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Lutri22" }]
+keywords = ["nextflow", "nf-core", "bioinformatics", "pipelines", "workflow", "google-batch"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "requests>=2.31",
+    "google-auth>=2.30",
+    "google-cloud-storage>=2.17",
+    "google-cloud-firestore>=2.16",
+    "jsonschema>=4.21",
+]
+
+[project.optional-dependencies]
+billing = ["google-cloud-bigquery>=3.25"]   # actual billed cost from the Cloud Billing export
+
+[project.scripts]
+nf-sluice = "nf_sluice.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Lutri22/nf-sluice"
+Documentation = "https://github.com/Lutri22/nf-sluice#readme"
+Changelog = "https://github.com/Lutri22/nf-sluice/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Lutri22/nf-sluice/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "nf_sluice.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["nf_sluice*"]
+
+[tool.setuptools.package-data]
+nf_sluice = ["static/**/*", "demo/**/*", "demo/pipeline/assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

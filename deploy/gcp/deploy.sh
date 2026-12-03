@@ -17,6 +17,8 @@ set -euo pipefail
 : "${BUCKET:?set BUCKET (work dir, logs, samplesheets; created if missing)}"
 REGION="${REGION:-europe-west1}"
 NAME="${NAME:-sluice}"                  # prefix for every service, account and job this script creates
+IMAGE_TAG="${IMAGE_TAG:-}"              # e.g. 0.1.0: use the published release images instead of building
+GHCR_OWNER="${GHCR_OWNER:-lutri22}"     # where the published images live (ghcr.io/OWNER/nf-sluice)
 FIRESTORE_DB="${FIRESTORE_DB:-$NAME}"   # nf-sluice gets its own Firestore database, separate from yours
 PREFIX="${PREFIX:-$NAME}"               # folder inside BUCKET for nf-sluice's files
 HEAD_SA="${HEAD_SA:-}"                  # reuse an existing service account for head and task jobs
@@ -68,12 +70,23 @@ else
 JSON
   gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="/tmp/$NAME-lifecycle.json"  # work files expire after 30 days
 fi
-gcloud artifacts repositories describe "$NAME" --location="$REGION" >/dev/null 2>&1 || \
-  gcloud artifacts repositories create "$NAME" --repository-format=docker --location="$REGION"
-
-say "Building images"
-gcloud builds submit --config deploy/gcp/cloudbuild.yaml \
-  --substitutions="_REGION=$REGION,_REPO=$NAME,_NXF_VER=$NXF_VER" .
+if [ -n "$IMAGE_TAG" ]; then
+  # Published release images: Cloud Run can't pull from ghcr.io directly, so mirror it through
+  # an Artifact Registry remote repository (the images are fetched on first use, then cached).
+  say "Using published images $IMAGE_TAG (through an Artifact Registry mirror of ghcr.io)"
+  gcloud artifacts repositories describe "$NAME-ghcr" --location="$REGION" >/dev/null 2>&1 || \
+    gcloud artifacts repositories create "$NAME-ghcr" --repository-format=docker --location="$REGION" \
+      --mode=remote-repository --remote-docker-repo=https://ghcr.io --description="Mirror of ghcr.io for nf-sluice"
+  APP_IMAGE="$REGION-docker.pkg.dev/$PROJECT/$NAME-ghcr/$GHCR_OWNER/nf-sluice:$IMAGE_TAG"
+  HEAD_IMAGE="$REGION-docker.pkg.dev/$PROJECT/$NAME-ghcr/$GHCR_OWNER/nf-sluice-head:$IMAGE_TAG"
+else
+  gcloud artifacts repositories describe "$NAME" --location="$REGION" >/dev/null 2>&1 || \
+    gcloud artifacts repositories create "$NAME" --repository-format=docker --location="$REGION"
+  say "Building images"
+  gcloud builds submit --config deploy/gcp/cloudbuild.yaml \
+    --substitutions="_REGION=$REGION,_REPO=$NAME,_NXF_VER=$NXF_VER" .
+  APP_IMAGE="$REG/app:latest"; HEAD_IMAGE="$REG/head:latest"
+fi
 
 say "Service accounts and permissions"
 ACCOUNTS=("$NAME-app" "$NAME-invoker")
@@ -126,7 +139,7 @@ done
 W="gs://$BUCKET/$PREFIX"
 ENV="SLUICE_MODE=cloud,SLUICE_GCP_PROJECT=$PROJECT,SLUICE_GCP_REGION=$REGION,SLUICE_FIRESTORE_DB=$FIRESTORE_DB"
 ENV="$ENV,SLUICE_WORK_DIR=$W/work,SLUICE_CACHE_URI=$W/cache,SLUICE_RUNS_URI=$W/runs"
-ENV="$ENV,SLUICE_STAGING_URI=$W,SLUICE_INGEST_URL=$INGEST_URL,SLUICE_HEAD_IMAGE=$REG/head:latest"
+ENV="$ENV,SLUICE_STAGING_URI=$W,SLUICE_INGEST_URL=$INGEST_URL,SLUICE_HEAD_IMAGE=$HEAD_IMAGE"
 ENV="$ENV,SLUICE_PUBLIC_URL=$UI_URL,SLUICE_HEAD_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_BATCH_SERVICE_ACCOUNT=$HEAD_SA,SLUICE_NXF_VER=$NXF_VER"
 if [ -n "$SCM_SECRET" ]; then ENV="$ENV,SLUICE_SCM_SECRET=$SCM_SECRET"; fi
 if [ -n "$GIT_SERVER" ]; then ENV="$ENV,SLUICE_GIT_SERVER=$GIT_SERVER"; fi
@@ -149,7 +162,7 @@ if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets="$SECRETS"); fi
 ENV_ARG="^;^${ENV//,/;};SLUICE_STORAGE_ROOTS=$ROOTS;SLUICE_ADMINS=$ADMINS$GIT_CREDENTIALS_ARG"
 
 say "Deploying the ingest service (head jobs, scheduler, bucket events)"
-gcloud run deploy "$INGEST_SERVICE" --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+gcloud run deploy "$INGEST_SERVICE" --image="$APP_IMAGE" --region="$REGION" --service-account="$APP_SA" \
   --no-allow-unauthenticated --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ingest" \
   --memory=1Gi --cpu=1 --max-instances=5 --timeout=300 "${SECRET_ARGS[@]}"
 for sa in "$HEAD_SA" "$INV_SA"; do
@@ -158,7 +171,7 @@ for sa in "$HEAD_SA" "$INV_SA"; do
 done
 
 say "Deploying the UI behind Identity-Aware Proxy"
-gcloud beta run deploy "$UI_SERVICE" --image="$REG/app:latest" --region="$REGION" --service-account="$APP_SA" \
+gcloud beta run deploy "$UI_SERVICE" --image="$APP_IMAGE" --region="$REGION" --service-account="$APP_SA" \
   --no-allow-unauthenticated --iap \
   --set-env-vars="$ENV_ARG;SLUICE_SERVICE_ROLE=ui;SLUICE_AUTH=iap;SLUICE_IAP_AUDIENCE=/projects/$NUM/locations/$REGION/services/$UI_SERVICE" \
   --memory=1Gi --cpu=1 --max-instances=4 --timeout=3600 "${SECRET_ARGS[@]}"

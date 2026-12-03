@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import __version__
 from .automation import Automation
 from .credentials import Credentials
 from .engine import Engine
@@ -75,7 +76,7 @@ def create_app(ctx: Context | None = None, *, heartbeat: bool | None = None) -> 
         if task:
             task.cancel()
 
-    app = FastAPI(title="nf-sluice", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="nf-sluice", version=__version__, lifespan=lifespan)
     app.state.ctx = ctx
     # Without sign-in, only answer requests addressed to localhost (DNS rebinding);
     # in every mode, refuse cross-origin writes (CSRF). See security.py.

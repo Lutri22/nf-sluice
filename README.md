@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/run-live.png" alt="A run in progress: the runs list on the left, and the live pipeline graph coloured by task state on the right" width="100%">
+  <img src="docs/images/demo.gif" alt="A run fills in live, fails with an out-of-memory error, is resumed from the cache and finishes" width="100%">
 </p>
 
 nf-sluice is a self-hosted web console for Nextflow. Add any pipeline from Git (nf-core or your own). nf-sluice reads its `nextflow_schema.json` and builds the launch form. Before anything is billed, it checks your parameters and samplesheet against the pipeline's own schemas. You can then watch the run live, see why a task failed, and resume it in one click.
@@ -40,16 +40,16 @@ It is built for small bioinformatics teams who run Nextflow on Google Batch and 
 Try the whole app in two minutes. The demo uses a simulated Nextflow, so you don't need Java, Docker or a cloud account. You need Python 3.11 or newer, Git, and Linux or macOS (on Windows, use WSL).
 
 ```bash
-git clone https://github.com/Lutri22/nf-sluice.git && cd nf-sluice
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-./nf-sluice.sh demo
+pipx install nf-sluice        # or: pip install nf-sluice
+nf-sluice demo
 ```
+
+From a clone of this repository, use `pip install -e .` instead of the first line.
 
 Open <http://127.0.0.1:8080>, then:
 
-1. **Pipelines → Add pipeline** and enter the demo repo path the script printed (`/tmp/nf-sluice-demo/repo`).
-2. **New run**: next to *Input*, choose **Build from FASTQs** and pick `/tmp/nf-sluice-demo/bucket/run_001`.
+1. **Pipelines → Add pipeline** and enter the demo pipeline path that `nf-sluice demo` printed (`/tmp/nf-sluice-demo/repo`).
+2. **New run**: next to *Input*, choose **Build from FASTQs** and pick the FASTQ folder it printed (`/tmp/nf-sluice-demo/bucket/run_001`).
 3. **Launch run** and watch the graph fill in.
 4. To see failure handling, launch again with the hidden parameter `--fail_at STAR_ALIGN`, then press **Resume**.
 
@@ -123,8 +123,8 @@ Open <http://127.0.0.1:8080>, then:
 ### Local
 
 ```bash
-cp .env.example .env     # set project, region, work dir and buckets
-./nf-sluice.sh local
+cp .env.example .env     # set project, region, work dir and buckets (copy it from the repository)
+nf-sluice serve
 ```
 
 This uses your `nextflow` and the Google credentials on your machine.
@@ -152,7 +152,7 @@ ACCESS=group:bioinfo@lab.org ADMINS=me@lab.org \
 The script is safe to re-run. It:
 
 - enables the APIs and creates nf-sluice's own Firestore database, the bucket if it doesn't exist (work files expire after 30 days), the image registry and three least-privilege service accounts;
-- builds the images and deploys both Cloud Run services, with the UI behind IAP;
+- builds the images with Cloud Build, or with `IMAGE_TAG=0.1.0` uses the published release images through an Artifact Registry mirror of `ghcr.io`, and deploys both Cloud Run services, with the UI behind IAP;
 - creates the Cloud Scheduler tick and an Eventarc trigger for each data bucket.
 
 In a project that already runs other things, everything it creates is named after `NAME` (default `sluice`). It keeps its files in a `PREFIX` folder inside `BUCKET`, and it leaves an existing bucket's settings alone.
@@ -219,11 +219,14 @@ Each pipeline can also have a default revision, profile and extra config, and ea
 ## Development
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt && pip install -e .
 ./nf-sluice.sh test     # unit tests, plus end-to-end runs through a real server and head job
+SLUICE_TEST_NEXTFLOW=$(which nextflow) ./nf-sluice.sh test   # also run the real-Nextflow tests
 ```
 
-CI runs the suite on Python 3.11, 3.12 and 3.13 for every push and pull request. The tests never contact Google Cloud. [`devtools/fake_nextflow.py`](devtools/fake_nextflow.py) simulates Nextflow's CLI and weblog events, and cloud-mode tests use a fake Batch session. [`devtools/fastapi_shim`](devtools/fastapi_shim) only exists so the tests can run where FastAPI can't be installed; production always uses real FastAPI.
+CI runs the suite on Python 3.11, 3.12 and 3.13 for every push and pull request, plus integration tests with real Nextflow ([`tests/test_real_nextflow.py`](tests/test_real_nextflow.py), using the small pipeline in [`devtools/real-pipeline`](devtools/real-pipeline)). The tests never contact Google Cloud. [`nf_sluice/demo/fake_nextflow.py`](nf_sluice/demo/fake_nextflow.py) simulates Nextflow's CLI and weblog events, and cloud-mode tests use a fake Batch session. [`devtools/fastapi_shim`](devtools/fastapi_shim) only exists so the tests can run where FastAPI can't be installed; production always uses real FastAPI.
+
+To publish a version, see [RELEASING.md](RELEASING.md).
 
 The README screenshots come from the demo. To refresh them after a UI change, use [`devtools/screenshots`](devtools/screenshots): `seed.py` fills a demo server with runs and automations, and `capture.py` takes the pictures with Playwright.
 

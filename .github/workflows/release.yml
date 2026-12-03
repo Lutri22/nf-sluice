@@ -1,0 +1,135 @@
+name: release
+
+# Push a tag like v0.1.0 to publish that version:
+#   - the Python package on PyPI (pip install nf-sluice)
+#   - the app and head-job images on GitHub Container Registry
+#   - a GitHub release with the changelog section and the package files
+# One-time setup is described in RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check and build
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - id: version
+        name: The tag matches the package version and the changelog
+        run: |
+          v=$(python -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('nf_sluice/__init__.py').read()).group(1))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match nf_sluice.__version__ ($v)"; exit 1
+          fi
+          if ! grep -qE "^## \[$v\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md; then
+            echo "::error::Give version $v a release date in CHANGELOG.md (## [$v] - YYYY-MM-DD)"; exit 1
+          fi
+      - name: Test
+        run: |
+          pip install -r requirements-dev.txt build
+          python -m pytest -q tests
+      - name: Build the package
+        run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    name: Publish to PyPI
+    needs: check
+    runs-on: ubuntu-latest
+    environment: pypi            # trusted publishing: no API token is stored anywhere
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  images:
+    name: Publish container images
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: owner
+        run: echo "name=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"   # registry names are lower-case
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: App image (Cloud Run)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.name }}/nf-sluice:${{ needs.check.outputs.version }}
+            ghcr.io/${{ steps.owner.outputs.name }}/nf-sluice:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+      - name: Head-job image (Google Batch)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.head
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.name }}/nf-sluice-head:${{ needs.check.outputs.version }}
+            ghcr.io/${{ steps.owner.outputs.name }}/nf-sluice-head:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+
+  github-release:
+    name: GitHub release
+    needs: [check, pypi, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Release notes from the changelog
+        run: |
+          v="${{ needs.check.outputs.version }}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notes.md
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          printf '\n---\n\n```bash\npipx install nf-sluice==%s\n```\n\nImages: `ghcr.io/%s/nf-sluice:%s` and `ghcr.io/%s/nf-sluice-head:%s`\n' \
+            "$v" "$owner" "$v" "$owner" "$v" >> notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "nf-sluice ${{ needs.check.outputs.version }}" --notes-file notes.md --verify-tag

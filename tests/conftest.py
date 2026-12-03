@@ -26,7 +26,7 @@ def _free_port() -> int:
 @pytest.fixture(scope="session")
 def demo_repo(tmp_path_factory) -> Path:
     repo = tmp_path_factory.mktemp("repo") / "rnaseq-lite"
-    shutil.copytree(ROOT / "devtools" / "demo-pipeline", repo)
+    shutil.copytree(ROOT / "nf_sluice" / "demo" / "pipeline", repo)
     git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
     subprocess.run(git + ["add", "."], cwd=repo, check=True)
@@ -47,7 +47,7 @@ def server(tmp_path_factory, demo_repo):
     os.environ.update({
         "SLUICE_ENV_FILE": str(base / "none.env"),
         "SLUICE_DATA_DIR": str(base / "data"),
-        "SLUICE_NEXTFLOW_BIN": str(ROOT / "devtools" / "fake_nextflow.py"),
+        "SLUICE_NEXTFLOW_BIN": str(ROOT / "nf_sluice" / "demo" / "fake_nextflow.py"),
         "SLUICE_STORAGE_ROOTS": str(bucket),
         "SLUICE_PORT": str(port),
         "SLUICE_INGEST_URL": f"http://127.0.0.1:{port}",

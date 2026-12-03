@@ -22,17 +22,32 @@ class ExecutorError(RuntimeError):
     pass
 
 
+def _run_credential(creds, run: dict):
+    from .pipelines import repo_url
+    return creds.for_repo(repo_url(run.get("repo", ""))) if creds else None
+
+
 class LocalExecutor:
     name = "local"
 
-    def __init__(self, s: Settings):
+    def __init__(self, s: Settings, creds=None):
         self.s = s
+        self.creds = creds
 
     def submit(self, run: dict) -> dict:
         log_dir = self.s.local_runs_dir / run["id"]
         log_dir.mkdir(parents=True, exist_ok=True)
+        # The head process (and the pipeline under it) must not see other repositories' tokens.
+        hidden = {"SLUICE_SCM_TOKEN"} | {c.token_env for c in (self.creds.creds if self.creds else []) if c.token_env}
+        base_env = {k: v for k, v in os.environ.items() if k not in hidden}
+        cred = _run_credential(self.creds, run)
+        if cred:
+            try:
+                base_env["SLUICE_SCM_TOKEN"] = self.creds.token(cred)  # only this run's repository
+            except Exception as exc:
+                raise ExecutorError(f"Could not get the Git token for {cred.name!r}: {exc}") from exc
         env = {
-            **os.environ,
+            **base_env,
             "SLUICE_RUN_ID": run["id"],
             "SLUICE_RUN_TOKEN": run["token"],
             "SLUICE_INGEST_URL": self.s.ingest_url,
@@ -80,8 +95,9 @@ class BatchExecutor:  # pragma: no cover - needs GCP
     name = "batch"
     API = "https://batch.googleapis.com/v1"
 
-    def __init__(self, s: Settings):
+    def __init__(self, s: Settings, creds=None):
         self.s = s
+        self.creds = creds
         self._session = None
 
     @property
@@ -111,10 +127,9 @@ class BatchExecutor:  # pragma: no cover - needs GCP
         if s.nxf_ver:
             env["NXF_VER"] = s.nxf_ver
         environment: dict = {"variables": env}
-        if s.scm_secret:
-            secret = s.scm_secret if s.scm_secret.startswith("projects/") else \
-                f"projects/{s.gcp_project}/secrets/{s.scm_secret}/versions/latest"
-            environment["secretVariables"] = {"SLUICE_SCM_TOKEN": secret}
+        cred = _run_credential(self.creds, run)
+        if cred:  # Batch reads only this run's repository token from Secret Manager
+            environment["secretVariables"] = {"SLUICE_SCM_TOKEN": self.creds.secret_resource(cred)}
         instance = {"policy": {"machineType": s.head_machine_type, "provisioningModel": "STANDARD"}}
         alloc: dict = {"instances": [instance]}
         if s.head_service_account:
@@ -162,5 +177,5 @@ class BatchExecutor:  # pragma: no cover - needs GCP
                 f"{self.job_id(run)}/details?project={self.s.gcp_project}")
 
 
-def make_executor(s: Settings):
-    return BatchExecutor(s) if s.is_cloud else LocalExecutor(s)
+def make_executor(s: Settings, creds=None):
+    return BatchExecutor(s, creds) if s.is_cloud else LocalExecutor(s, creds)

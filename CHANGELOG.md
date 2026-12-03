@@ -17,7 +17,13 @@ The first public release.
 - Google sign-in through IAP, with viewer, operator and admin roles and an audit log.
 - Three ways to run it: locally, on an existing VM, or serverless on Cloud Run and Google Batch.
 - A REST API for everything the UI does.
-- Private pipeline repositories on GitHub, GitLab (including self-hosted), Bitbucket, Gitea and Azure Repos. One read-only token from Secret Manager is used by both the app and the head jobs.
+- Private pipeline repositories on GitHub, GitLab (including self-hosted), Bitbucket, Gitea and Azure Repos, with **separate tokens per repository, group or server** (`SLUICE_GIT_CREDENTIALS`). Each pipeline uses the most specific matching credential, and the Pipelines page shows which one.
+- Tokens stay private:
+  - they are read from Secret Manager when needed, and never stored, shown or written into a Batch job;
+  - each is sent only to its own repository;
+  - each run's head job receives only its own repository's token, and keeps it out of the pipeline's environment;
+  - logs and reports are scrubbed of it;
+  - repository URLs with credentials in them are refused.
 - Batch VMs without public IPs (`SLUICE_BATCH_PRIVATE_IP`), and a separate Firestore database (`SLUICE_FIRESTORE_DB`).
 - A step-by-step guide for setting nf-sluice up by hand in an existing or corporate project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
 

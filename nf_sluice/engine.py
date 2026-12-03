@@ -50,10 +50,12 @@ def render_templates(value, ctx: dict):
 
 
 class Engine:
-    def __init__(self, settings, store: Store, executor):
+    def __init__(self, settings, store: Store, executor, credentials=None):
+        from .credentials import Credentials
         self.s = settings
         self.store = store
         self.executor = executor
+        self.credentials = credentials or Credentials(settings.git_credentials, settings.gcp_project)
 
     # -- creation --------------------------------------------------------------
     def create_run(self, pipeline: dict, *, revision: str = "", params: dict | None = None,
@@ -149,10 +151,16 @@ class Engine:
             "params": run.get("params", {}), "profile": run.get("profile", ""),
             "config": self.build_config(run, pipeline), "resume_session": run.get("resume_session"),
             "want_dag": not dag_cached, "runs_uri": run["runs_uri"], "env": env,
-            # which Git server the head job's token is for; the token itself never travels in the
-            # bundle (Batch injects it from Secret Manager, or the local process inherits it)
-            "scm": self.s.scm,
+            # which Git server this run's token is for (None for public repositories). The token
+            # itself never travels in the bundle: Batch injects it from Secret Manager, or the
+            # local executor hands it to this one head process.
+            "scm": self._scm_for(run),
         }
+
+    def _scm_for(self, run: dict) -> dict | None:
+        from .pipelines import repo_url
+        cred = self.credentials.for_repo(repo_url(run.get("repo", "")))
+        return cred.provider() if cred else None
 
     # -- dispatch / reconcile (called from tick) ------------------------------------
     def dispatch(self) -> list[str]:

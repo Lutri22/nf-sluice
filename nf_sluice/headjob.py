@@ -38,10 +38,20 @@ NEXTFLOW = os.environ.get("SLUICE_NEXTFLOW_BIN", "nextflow")
 WORK = Path(os.environ.get("SLUICE_HEAD_DIR", "/tmp/sluice-head")) / (os.environ.get("SLUICE_LAUNCH_KEY") or RUN_ID)
 METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default"
 BASE = f"{INGEST}/internal/head/{RUN_ID}/{TOKEN}"
+# The Git token for a private pipeline repository, read once and removed from the environment so
+# neither Nextflow nor the pipeline's tasks inherit it. Anything this process logs, posts or
+# uploads is scrubbed of it, in case a tool ever prints it.
+SCM_TOKEN = os.environ.pop("SLUICE_SCM_TOKEN", "").strip()
+
+
+def redact(text: str) -> str:
+    if SCM_TOKEN and len(SCM_TOKEN) >= 6:
+        text = text.replace(SCM_TOKEN, "[redacted]")
+    return text
 
 
 def log(msg: str) -> None:
-    print(f"[sluice-head] {time.strftime('%H:%M:%S')} {msg}", flush=True)
+    print(f"[sluice-head] {time.strftime('%H:%M:%S')} {redact(msg)}", flush=True)
 
 
 # -- Google credentials from the metadata server ---------------------------------
@@ -81,7 +91,7 @@ TOKENS = _Tokens()
 
 
 def api(path: str, payload=None, method: str | None = None, timeout: float = 30):
-    data = None if payload is None else json.dumps(payload).encode()
+    data = None if payload is None else redact(json.dumps(payload)).encode()
     headers = {"Content-Type": "application/json"}
     tok = TOKENS.id_token()
     if tok:
@@ -105,20 +115,24 @@ def put_file(local: Path, dest_dir: str, name: str | None = None) -> None:
     if not local.is_file():
         return
     name = name or local.name
+    data = local.read_bytes()
+    if SCM_TOKEN and SCM_TOKEN.encode() in data:  # logs and reports never carry the token
+        data = data.replace(SCM_TOKEN.encode(), b"[redacted]")
     if dest_dir.startswith("gs://"):
         bucket, _, prefix = dest_dir[5:].partition("/")
         obj = f"{prefix.rstrip('/')}/{name}" if prefix else name
         url = (f"https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o"
                f"?uploadType=media&name={urllib.parse.quote(obj, safe='')}")
         ctype = "text/html" if name.endswith(".html") else "text/plain"
-        req = urllib.request.Request(url, data=local.read_bytes(), method="POST", headers={
+        req = urllib.request.Request(url, data=data, method="POST", headers={
             "Authorization": f"Bearer {TOKENS.access_token()}", "Content-Type": ctype})
         with urllib.request.urlopen(req, timeout=60):
             pass
     else:
         Path(dest_dir).mkdir(parents=True, exist_ok=True)
-        if local.resolve() != (Path(dest_dir) / name).resolve():
-            shutil.copyfile(local, Path(dest_dir) / name)
+        dest = Path(dest_dir) / name
+        if local.resolve() != dest.resolve() or data != local.read_bytes():
+            dest.write_bytes(data)
 
 
 # -- weblog forwarder --------------------------------------------------------------
@@ -165,17 +179,13 @@ def main() -> int:
     (WORK / "params.json").write_text(json.dumps(bundle["params"], indent=2))
     (WORK / "sluice.config").write_text(bundle["config"])
     env = {**os.environ, "NXF_ANSI_LOG": "false", **bundle.get("env", {})}
-    scm_token = os.environ.get("SLUICE_SCM_TOKEN")
-    if scm_token:  # credentials for a private pipeline repository (GitHub, GitLab, ...)
+    if SCM_TOKEN and bundle.get("scm"):  # this run's private repository (GitHub, GitLab, ...)
         from scm import nextflow_scm_file  # scm.py sits next to this file, also in the head image
-        prov = bundle.get("scm") or {"server": "https://github.com", "platform": "github",
-                                     "user": "x-access-token", "name": "github"}
         # Point Nextflow at the file explicitly: the head image sets NXF_HOME, so the default
-        # location (~/.nextflow/scm) is not reliable.
-        scm_file = WORK / "scm"
-        scm_file.write_text(nextflow_scm_file(prov, scm_token))
-        scm_file.chmod(0o600)
-        env["NXF_SCM_FILE"] = str(scm_file)
+        # location (~/.nextflow/scm) is not reliable. The file is deleted when the run ends.
+        SCM_FILE.write_text(nextflow_scm_file(bundle["scm"], SCM_TOKEN))
+        SCM_FILE.chmod(0o600)
+        env["NXF_SCM_FILE"] = str(SCM_FILE)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Weblog)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -288,5 +298,18 @@ def _preview(repo: str, common: list[str], env: dict) -> None:
         log(f"preview DAG failed: {exc}")
 
 
+SCM_FILE = WORK / "scm"
+
+
+def _run() -> int:
+    try:
+        return main()
+    finally:  # never leave the Git credentials behind, however the run ends
+        try:
+            SCM_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_run())

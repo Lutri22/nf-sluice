@@ -1,4 +1,9 @@
-<h1 align="center">nf-sluice</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
+    <img src="docs/brand/logo-light.png" alt="nf-sluice" width="360">
+  </picture>
+</h1>
 
 <p align="center">
   <b>Launch, schedule and watch Nextflow pipelines from your browser.</b><br>

@@ -115,6 +115,33 @@ def post(url, payload):
         print(f"WARN weblog post failed: {exc}", file=sys.stderr)
 
 
+def write_results(outdir, samples):
+    """An nf-core-style output folder, so the demo's Results tab has something to show."""
+    if not outdir or "://" in outdir:
+        return
+    out = Path(outdir)
+    try:
+        for d in ("multiqc/star_salmon", "salmon", "star_salmon/bigwig", "pipeline_info"):
+            (out / d).mkdir(parents=True, exist_ok=True)
+        rows = "".join(f"<tr><td>{s}</td><td>{random.randint(18, 42)} M</td><td>{random.uniform(85, 96):.1f}%</td></tr>"
+                       for s in samples)
+        (out / "multiqc/star_salmon/multiqc_report.html").write_text(
+            "<!doctype html><title>MultiQC report (demo)</title><body style='font-family:sans-serif'>"
+            "<h1>MultiQC report</h1><p>Simulated by nf-sluice's demo.</p><table border=1 cellpadding=6>"
+            f"<tr><th>Sample</th><th>Reads</th><th>Aligned</th></tr>{rows}</table></body>")
+        genes = [("ENSG00000075624", "ACTB"), ("ENSG00000111640", "GAPDH"), ("ENSG00000163631", "ALB"),
+                 ("ENSG00000148773", "MKI67"), ("ENSG00000132639", "SNAP25")]
+        header = "gene_id\tgene_name\t" + "\t".join(samples) + "\n"
+        (out / "salmon/salmon.merged.gene_counts.tsv").write_text(header + "".join(
+            f"{g}\t{n}\t" + "\t".join(str(random.randint(0, 30000)) for _ in samples) + "\n" for g, n in genes))
+        for s in samples:
+            (out / f"star_salmon/{s}.markdup.sorted.bam").write_bytes(os.urandom(random.randint(200, 900) * 1024))
+            (out / f"star_salmon/bigwig/{s}.forward.bigWig").write_bytes(os.urandom(random.randint(50, 200) * 1024))
+        (out / "pipeline_info/software_versions.yml").write_text("Workflow:\n  Nextflow: 25.10.0\n  demo/rnaseq-lite: 1.2.0\n")
+    except OSError:
+        pass  # results are a demo nicety; never fail the run over them
+
+
 def main(argv):
     if not argv:
         return 0
@@ -233,6 +260,8 @@ def main(argv):
                        ("-with-dag", MERMAID)):
         if arg(args, f):
             Path(arg(args, f)).write_text(content)
+    if ok:
+        write_results(params.get("outdir"), samples)
     post(url, {"runName": name, "runId": session, "event": "completed", "utcTime": dt.datetime.now(dt.timezone.utc).isoformat(),
                "metadata": {"workflow": {"success": ok, "errorMessage": err, "exitStatus": 0 if ok else 1,
                                          "duration": 30000, "sessionId": session,

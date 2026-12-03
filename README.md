@@ -70,6 +70,7 @@ Open <http://127.0.0.1:8080>, then:
 
 - **Failure details on the run page**: the failing task, the end of its `.command.err`, and hints for common exit codes such as 137 (out of memory).
 - **One-click resume**, reusing Nextflow's cache. You can also *run again* or *edit and launch* from any run.
+- **Compare two runs** side by side: which settings and parameters differed, and how each process's time and memory changed.
 - **Notifications** to Slack, Google Chat or email when runs fail (or finish), including the failing task's error.
 
 <table>
@@ -89,6 +90,12 @@ Open <http://127.0.0.1:8080>, then:
 
 - **Cost per run and per process**, estimated live from requested resources, VM time and your prices. Every Batch resource is labelled `sluice-run=<id>`, so the Cloud Billing export can report the actual amount.
 - **Right-sizing.** nf-sluice compares requested and used CPU and memory per process, across one run or a pipeline's recent runs. It flags tasks close to their memory limit, estimates the savings, and saves the suggested `withName` config to the pipeline in one click.
+- **Budget limits** per run and per month (*Settings → Budget*): warn, or stop a run that passes its limit and hold new launches once the month's limit is reached.
+- **Spot VMs without the risk.** Tasks whose spot VM is reclaimed are retried (`SLUICE_SPOT_ATTEMPTS`). If spot VMs keep being reclaimed, nf-sluice resumes the run once on standard VMs, reusing everything already finished.
+
+### Look at the results
+
+- **A results browser** for each run's output folder, local or in a bucket: preview tables and logs, download files, and open MultiQC and other HTML reports in a sandbox.
 
 ### Automate the routine
 
@@ -182,6 +189,7 @@ All settings are `SLUICE_*` environment variables; [`.env.example`](.env.example
 | `SLUICE_STORAGE_ROOTS` | Buckets and folders people may browse and watch |
 | `SLUICE_STAGING_URI` | Where built samplesheets are written |
 | `SLUICE_SPOT` | Run tasks on spot VMs (head jobs always use standard VMs) |
+| `SLUICE_SPOT_ATTEMPTS`, `SLUICE_SPOT_FALLBACK` | Retries of a task whose spot VM was reclaimed (default 3), and whether to resume the run once on standard VMs if that wasn't enough (default on) |
 | `SLUICE_EXTRA_CONFIG` | Nextflow config appended to every run |
 | `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`), `iap` (Google IAP) or `oidc` (single sign-on: Keycloak, Entra ID, Okta, Google…; see the [HPC guide](docs/deploy-hpc.md#a-team-single-sign-on-behind-https)) |
 | `SLUICE_OIDC_ISSUER`, `SLUICE_OIDC_CLIENT_ID`, `SLUICE_OIDC_CLIENT_SECRET`, `SLUICE_SESSION_SECRET` | Required with `oidc`. Secrets can also come from a file: `…_FILE` |
@@ -240,7 +248,8 @@ The README screenshots come from the demo. To refresh them after a UI change, us
 - **Cost is an estimate:** requested CPUs and memory × VM time × your prices, plus start-up overhead. The billing export gives the real number, usually a few hours later.
 - **Right-sizing assumes** Google Batch picks a machine close to the requested CPUs and memory, so its savings are estimates too.
 - **In local mode, bucket triggers poll** every minute; cloud mode uses Eventarc.
-- **Ideas for what's next:** comparing two runs side by side, a results browser for the output folder, budget limits, and automatic retry on standard VMs after spot preemption.
+- **The results browser** shows folders inside `SLUICE_STORAGE_ROOTS` only, so add your results buckets or folders there. Files over 50 MB are listed but can't be opened in the app.
+- **Ideas for what's next:** a per-user or per-project view of spend, and more schedulers tested on real clusters.
 
 ## Security
 

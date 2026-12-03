@@ -1,8 +1,8 @@
 // Settings: notifications, people, audit log, system configuration.
-import { api, html, esc, $, $$, ic, ago, when, toast, initials } from "../ui.js";
+import { api, html, esc, $, $$, ic, ago, when, toast, initials, money, features } from "../ui.js";
 import { session } from "../app.js";
 
-const SECTIONS = [["notifications", "Notifications", "bell"], ["people", "People", "users"], ["audit", "Audit log", "shield"], ["system", "System", "server"]];
+const SECTIONS = [["notifications", "Notifications", "bell"], ["budget", "Budget", "gauge"], ["people", "People", "users"], ["audit", "Audit log", "shield"], ["system", "System", "server"]];
 const ROLE_HELP = { viewer: "Can see runs, logs and results", operator: "Can also launch, cancel, schedule and add pipelines", admin: "Can do everything, including people and notifications" };
 
 export async function mount(root, { args }) {
@@ -16,7 +16,34 @@ export async function mount(root, { args }) {
     $$("[data-s]", root).forEach((a) => a.toggleAttribute("aria-current", a.dataset.s === section));
     body.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
     if (section !== "system" && session.me.role !== "admin") { body.innerHTML = `<p class="muted">Only admins can change this.</p>`; return; }
-    await ({ notifications, people, audit, system })[section]();
+    await ({ notifications, budget, people, audit, system })[section]();
+  }
+
+  async function budget() {
+    const b = await api("/api/settings/budget");
+    if (!b.enabled) {
+      body.innerHTML = String(html`<header class="sb-head"><h2>Budget</h2></header><div class="notice">${ic("info")}<p>Budgets use nf-sluice's cost estimates, which are off for this executor. Turn them on with SLUICE_COSTS=true and set your prices to use budgets.</p></div>`);
+      return;
+    }
+    body.innerHTML = String(html`<header class="sb-head"><h2>Budget</h2><p class="muted">Limits on nf-sluice's estimated cost. The Cloud Billing export shows the real amount, hours later.</p></header>
+      <form id="bf" class="stack">
+        <div class="card"><dl class="facts"><dt>Estimated spend this month</dt><dd><b>${money(b.month_spend)}</b>${b.monthly_limit ? html` of ${money(b.monthly_limit)}` : ""}</dd></dl></div>
+        <fieldset class="card"><legend>Limits</legend>
+          <div class="grid-2"><div class="field"><label for="b-run">Per run (USD)</label><input id="b-run" type="number" min="0" step="0.01" value="${b.run_limit || ""}" placeholder="No limit"></div>
+          <div class="field"><label for="b-month">Per calendar month (USD)</label><input id="b-month" type="number" min="0" step="0.01" value="${b.monthly_limit || ""}" placeholder="No limit"></div></div></fieldset>
+        <fieldset class="card"><legend>When a limit is reached</legend>
+          <label class="radio"><input type="radio" name="b-act" value="warn" ${b.action !== "stop" ? "checked" : ""}> Warn: flag the run and keep going</label>
+          <label class="radio"><input type="radio" name="b-act" value="stop" ${b.action === "stop" ? "checked" : ""}> Stop: cancel a run over its limit, and launch nothing new once the month's limit is reached</label>
+          <p class="hint">Stopped runs can be resumed later; finished tasks come from the cache.</p></fieldset>
+        <div class="form-foot"><span class="spacer"></span><button class="primary">Save</button></div></form>`);
+    $("#bf", body).onsubmit = async (e) => {
+      e.preventDefault();
+      const num = (s) => Math.max(0, Number($(s, body).value) || 0);
+      try {
+        await api("/api/settings/budget", { method: "PUT", body: { run_limit: num("#b-run"), monthly_limit: num("#b-month"), action: $("[name=b-act]:checked", body).value } });
+        toast("Budget saved"); budget();
+      } catch (err) { toast(err.message, "error"); }
+    };
   }
 
   async function notifications() {
@@ -59,8 +86,11 @@ export async function mount(root, { args }) {
 
   async function people() {
     const users = await api("/api/users");
-    const cloud = session.me.config.mode === "cloud";
-    body.innerHTML = String(html`<header class="sb-head"><h2>People</h2><p class="muted">${cloud ? "People sign in with Google through Identity-Aware Proxy. Give them access in IAP first, then set their role here." : "In local mode there's one user with full access. Deploy with IAP to share nf-sluice with a team."}</p></header>
+    const auth = session.me.config.auth;
+    const intro = auth === "iap" ? "People sign in with Google through Identity-Aware Proxy. Give them access in IAP first, then set their role here."
+      : auth === "oidc" ? "People sign in with your organisation's single sign-on. Roles from groups (if configured) apply automatically; you can raise anyone's role here."
+      : "Without sign-in there's one user with full access. Use single sign-on or IAP to share nf-sluice with a team.";
+    body.innerHTML = String(html`<header class="sb-head"><h2>People</h2><p class="muted">${intro}</p></header>
       <div class="card flush">${users.length ? html`<div class="people">${users.map((u) => html`<div class="person"><span class="avatar">${initials(u.email)}</span><span class="grow"><b>${u.email}</b><small class="faint">Last seen ${ago(u.last_seen)}</small></span>
         <select data-email="${u.email}" aria-label="Role for ${u.email}">${["viewer", "operator", "admin"].map((r) => html`<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`)}</select></div>`)}</div>`
         : html`<div class="empty-block"><p class="muted">People appear here after they first sign in.</p></div>`}

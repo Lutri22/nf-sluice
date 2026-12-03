@@ -142,6 +142,26 @@ class Storage:
         with open(uri, "rb") as fh:
             return fh.read(max_bytes).decode(errors="replace")
 
+    def read_bytes(self, uri: str, max_bytes: int) -> tuple[bytes, int]:
+        """A whole file (for previews and downloads), refused if it's larger than max_bytes."""
+        uri = self.check(uri)
+        if uri.startswith("gs://"):
+            bucket, name = _split_gs(uri)
+            blob = self.gcs.bucket(bucket).get_blob(name)
+            if blob is None:
+                raise StorageError(f"{uri} doesn't exist")
+            if (blob.size or 0) > max_bytes:
+                raise StorageError(f"File is {blob.size / 1e6:.0f} MB; files over {max_bytes / 1e6:.0f} MB "
+                                   "can't be opened here")
+            return blob.download_as_bytes(), blob.size or 0
+        p = Path(uri)
+        if not p.is_file():
+            raise StorageError(f"{uri} doesn't exist")
+        size = p.stat().st_size
+        if size > max_bytes:
+            raise StorageError(f"File is {size / 1e6:.0f} MB; files over {max_bytes / 1e6:.0f} MB can't be opened here")
+        return p.read_bytes(), size
+
     # -- existence checks (used by pre-run validation) -------------------------------
     def exists(self, uri: str) -> bool | None:
         """True/False if we can tell, None if the path is outside the storage roots

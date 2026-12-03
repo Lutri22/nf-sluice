@@ -14,7 +14,7 @@ const PHASE = {
   pulling: "Fetching the pipeline", running: "Nextflow is starting up", cancelling: "Stopping…",
   "waiting for nextflow": "Waiting for the command-line run to report in", "check-failed": "Stopped by the pre-run check",
 };
-const TABS = [["graph", "Graph", "graph"], ["tasks", "Tasks", "list"], ["timeline", "Timeline", "timeline"], ["logs", "Logs", "terminal"], ["resources", "Resources", "gauge"], ["details", "Details", "info"]];
+const TABS = [["graph", "Graph", "graph"], ["tasks", "Tasks", "list"], ["timeline", "Timeline", "timeline"], ["logs", "Logs", "terminal"], ["results", "Results", "folder"], ["resources", "Resources", "gauge"], ["details", "Details", "info"]];
 
 export async function mountRun(root, id, { onChange } = {}) {
   root.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
@@ -65,7 +65,9 @@ export async function mountRun(root, id, { onChange } = {}) {
     b("#b-more", (e) => menu(e.currentTarget, [
       { label: "Resume from cache", icon: "resume", run: () => act("resume", "Resumed run started"), hidden: !canOp || active || !run.session_id },
       { label: "Run again from scratch", icon: "refresh", run: () => act("relaunch", "New run started"), hidden: !canOp || active },
+      { label: "Resume on standard VMs", icon: "resume", run: () => act("resume", "Resumed on standard VMs", { spot: false }), hidden: !canOp || active || !run.session_id || !run.spot },
       { label: "Edit parameters and launch", icon: "settings", run: () => (location.hash = `#/new/${run.pipeline_id}?from=${run.id}`), hidden: !canOp },
+      { label: "Compare with another run…", icon: "list", run: compareWith },
       { divider: true },
       { label: "Copy link", icon: "link", run: () => copy(location.origin + location.pathname + `#/runs/${run.id}`, "Link copied") },
       { label: "Open head job in Batch console", icon: "external", run: () => window.open(data.console_url, "_blank"), hidden: !data.console_url },
@@ -77,12 +79,34 @@ export async function mountRun(root, id, { onChange } = {}) {
     badge.className = "badge" + (c.FAILED ? " on" : "");
   }
 
+  function notices() {
+    const out = [];
+    const b = run.budget;
+    if (b && b.state === "stopped") out.push(html`<div class="notice error">${ic("alert")}<div><b>Stopped by the budget limit.</b><p>The estimated cost reached ${money(b.estimate)}, over the ${money(b.limit)} limit per run. Admins set limits under <a href="#/settings/budget">Settings → Budget</a>.</p></div></div>`);
+    else if (b && b.state === "over") out.push(html`<div class="notice warn">${ic("alert")}<div><b>Over the budget limit.</b><p>The estimated cost passed ${money(b.limit)} per run. The run continues; see <a href="#/settings/budget">Settings → Budget</a>.</p></div></div>`);
+    else if (b && b.state === "month") out.push(html`<div class="notice warn">${ic("alert")}<div><b>Over this month's budget.</b><p>${b.message}</p></div></div>`);
+    const sf = run.spot_fallback;
+    if (sf && sf.run_id) out.push(html`<div class="notice">${ic("resume")}<div><b>Spot VMs kept being reclaimed, so nf-sluice resumed this run on standard VMs.</b><p><a href="#/runs/${sf.run_id}">Open the resumed run</a></p></div></div>`);
+    if (run.origin === "spot-fallback") out.push(html`<div class="notice">${ic("info")}<div><b>Running on standard VMs.</b><p>The previous attempt used spot VMs that kept being reclaimed. Finished tasks come from the cache.</p></div></div>`);
+    return out.length ? html`<div class="notices">${out}</div>` : "";
+  }
+
+  async function compareWith() {
+    const others = (await api(`/api/runs?pipeline_id=${run.pipeline_id}&limit=30`)).filter((r) => r.id !== run.id);
+    if (!others.length) { toast("There's no other run of this pipeline to compare with"); return; }
+    const { modal } = await import("../ui.js");
+    const m = modal(html`<h2>Compare with…</h2><p class="muted small">Pick another run of ${run.pipeline_name}.</p>
+      <div class="pick-list">${others.map((r) => html`<a class="link-row" href="#/compare/${run.id}/${r.id}" data-close>${glyph(r.status, { size: 16 })}<span class="mono small">${r.run_name}</span><small>${originLabel(r.origin)} · ${ago(r.created_at)}</small></a>`)}</div>
+      <div class="dialog-foot"><button data-close>Cancel</button></div>`);
+    return m;
+  }
+
   function drawAlert() {
     const el = $("#alert", root);
     const f = run.failure;
     if (run.status === "failed" && f) {
       const t = tasks.get(f.task_id);
-      el.innerHTML = String(html`<section class="failure">
+      el.innerHTML = String(html`${notices()}<section class="failure">
         <div class="failure-head">${ic("alert")}<div><h2>${shortProcess(f.process)}${f.tag ? html` <span>(${f.tag})</span>` : ""} failed with exit code ${f.exit ?? "?"}</h2>
           <p class="muted small">${EXIT_HINTS[f.exit] || (f.failed_tasks > 1 ? `${f.failed_tasks} tasks failed; this is the most recent.` : "Nextflow stopped the run after this task failed.")}</p></div></div>
         ${f.excerpt ? html`<pre class="excerpt">${f.excerpt}</pre>` : ""}
@@ -94,16 +118,16 @@ export async function mountRun(root, id, { onChange } = {}) {
       $("#f-res", el) && ($("#f-res", el).onclick = () => select("resources"));
       $("#f-resume", el) && ($("#f-resume", el).onclick = () => act("resume", "Resumed run started"));
     } else if (TERMINAL.has(run.status) && run.error_message && run.status !== "succeeded") {
-      el.innerHTML = String(html`<section class="failure">${run.phase === "check-failed" ? html`<div class="failure-head">${ic("shield")}<div><h2>The pre-run check stopped this run</h2><p class="muted small">Nothing was launched, so nothing was billed. Fix the parameters and launch again.</p></div></div>`
+      el.innerHTML = String(html`${notices()}<section class="failure">${run.phase === "check-failed" ? html`<div class="failure-head">${ic("shield")}<div><h2>The pre-run check stopped this run</h2><p class="muted small">Nothing was launched, so nothing was billed. Fix the parameters and launch again.</p></div></div>`
         : html`<div class="failure-head">${ic("alert")}<div><h2>${run.status === "cancelled" ? "Run cancelled" : "Run failed"}</h2></div></div>`}
         <pre class="excerpt">${run.error_message.slice(0, 2500)}</pre>
         ${run.phase === "check-failed" && canOp ? html`<div class="failure-actions"><a class="btn primary" href="#/new/${run.pipeline_id}?from=${run.id}">Fix parameters</a></div>` : ""}</section>`);
-    } else el.innerHTML = "";
+    } else el.innerHTML = String(html`${notices()}`);
   }
 
-  async function act(kind, msg) {
+  async function act(kind, msg, body = {}) {
     try {
-      const r = await api(`/api/runs/${id}/${kind}`, { method: "POST", body: {} });
+      const r = await api(`/api/runs/${id}/${kind}`, { method: "POST", body });
       toast(msg); onChange && onChange(); location.hash = `#/runs/${r.id}`;
     } catch (e) { toast(e.message, "error"); }
   }
@@ -130,7 +154,8 @@ export async function mountRun(root, id, { onChange } = {}) {
     if (timeline && tab !== "timeline") { timeline.destroy(); timeline = null; }
     if (tab !== "graph") dagView = null;
     clearInterval(logTimer);
-    ({ graph: drawGraph, tasks: drawTasks, timeline: drawTimeline, logs: drawLogs, resources: drawResources, details: drawDetails })[tab](el);
+    ({ graph: drawGraph, tasks: drawTasks, timeline: drawTimeline, logs: drawLogs, results: (e) => drawResults(e),
+       resources: drawResources, details: drawDetails })[tab](el);
   }
 
   function drawGraph(el) {
@@ -233,6 +258,48 @@ export async function mountRun(root, id, { onChange } = {}) {
     $("#follow", el).onchange = (e) => { follow = e.target.checked; };
     pull();
     logTimer = setInterval(() => { if (!run.head_exited || offset === 0) pull(); }, 3000);
+  }
+
+  // ---------------------------------------------------------------- results
+  let resPath = "";
+  const PREVIEW = /\.(txt|tsv|csv|log|json|ya?ml|md|mmd|nf|config|bed|gtf|gff|vcf|err|out|sh|versions?)$/i;
+  const OPEN = /\.(html?|pdf|png|jpe?g|gif|svg)$/i;
+  async function drawResults(el, path = resPath) {
+    resPath = path;
+    el.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
+    let r;
+    try { r = await api(`/api/runs/${id}/results?path=${encodeURIComponent(path)}`); }
+    catch (e) { el.innerHTML = String(html`<div class="empty-block"><p class="muted">${e.message}</p></div>`); return; }
+    if (tab !== "results") return;
+    const fileUrl = (p, dl) => `/api/runs/${id}/results/file?path=${encodeURIComponent(p)}${dl ? "&download=1" : ""}`;
+    const parts = path ? path.split("/") : [];
+    const crumbs = [["", r.root.split("/").filter(Boolean).pop() || r.root], ...parts.map((p, i) => [parts.slice(0, i + 1).join("/"), p])];
+    el.innerHTML = String(html`<div class="results">
+      ${r.highlights.length ? html`<div class="notice">${ic("sparkle")}<div><b>Reports</b><p>${r.highlights.map((h) => html`<a href="${fileUrl(h.path)}" target="_blank" rel="noopener">${h.name} ${ic("external", { size: 13 })}</a> <span class="faint mono small">${h.path}</span><br>`)}</p></div></div>` : ""}
+      <p class="faint small mono">${r.root}</p>
+      <nav class="crumbs" aria-label="Folder">${crumbs.map(([p, l], i) => html`${i ? html`<span class="sep">/</span>` : ""}<button data-p="${p}">${l}</button>`)}</nav>
+      <div class="files">${r.entries.length ? r.entries.map((e) => html`<div class="f" data-path="${e.path}" data-type="${e.type}" tabindex="0">${ic(e.type === "dir" ? "folder" : "file", { size: 16 })}<span class="fn">${e.name}</span><span class="sz">${e.type === "dir" ? "" : bytes(e.size)}</span><span>${e.type === "dir" ? "" : html`<a class="small dl" href="${fileUrl(e.path, true)}" title="Download ${e.name}">Download</a>`}</span></div>`)
+        : html`<div class="f static"><span></span><span class="muted">This folder is empty</span><span></span><span></span></div>`}</div>
+      <div id="preview"></div></div>`);
+    $$(".crumbs button", el).forEach((b) => (b.onclick = () => drawResults(el, b.dataset.p)));
+    $$(".dl", el).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
+    $$(".files .f[data-path]", el).forEach((row) => {
+      const open = async () => {
+        const p = row.dataset.path;
+        if (row.dataset.type === "dir") return drawResults(el, p);
+        if (OPEN.test(p)) return window.open(fileUrl(p), "_blank", "noopener");
+        const pv = $("#preview", el);
+        if (!PREVIEW.test(p)) { pv.innerHTML = String(html`<p class="muted small">No preview for this file type. <a href="${fileUrl(p, true)}">Download it</a>.</p>`); return; }
+        pv.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
+        const res = await fetch(fileUrl(p));
+        const text = res.ok ? await res.text() : (await res.json().catch(() => ({}))).message || res.statusText;
+        pv.innerHTML = String(html`<div class="snippet"><div class="snippet-head"><b class="mono small">${p}</b><span class="spacer"></span><a class="small" href="${fileUrl(p, true)}">Download</a></div>
+          <pre class="code">${text.length > 200000 ? text.slice(0, 200000) + "\n… (preview cut at 200 kB)" : text}</pre></div>`);
+        $$(".files .f", el).forEach((f) => f.classList.toggle("sel", f === row));
+      };
+      row.onclick = open;
+      row.onkeydown = (e) => { if (e.key === "Enter") open(); };
+    });
   }
 
   async function drawResources(el) {

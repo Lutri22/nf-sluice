@@ -218,9 +218,12 @@ async def launch(body: RunIn, request: Request, user: User = Depends(operator)):
                                                  for e in report["errors"]], "report": report})
     else:
         ctx.store.audit(user.email, "run.skip_check", p["id"])
-    run = ctx.engine.create_run(p, revision=body.revision, params=body.params, profile=body.profile,
-                                extra_config=body.extra_config, user=user.email, labels=body.labels,
-                                notify_emails=[user.email] if body.notify_me else [], preset=body.preset)
+    try:
+        run = ctx.engine.create_run(p, revision=body.revision, params=body.params, profile=body.profile,
+                                    extra_config=body.extra_config, user=user.email, labels=body.labels,
+                                    notify_emails=[user.email] if body.notify_me else [], preset=body.preset)
+    except ValueError as exc:  # e.g. the monthly budget is used up
+        raise HTTPException(409, str(exc)) from exc
     await asyncio.to_thread(ctx.engine.dispatch)
     return public_run(ctx.store.get("runs", run["id"]))
 
@@ -363,7 +366,8 @@ async def resume(rid: str, body: ResumeIn, request: Request, user: User = Depend
                                     params=body.params if body.params is not None else parent.get("params", {}),
                                     profile=body.profile if body.profile is not None else parent.get("profile", ""),
                                     extra_config=parent.get("extra_config", ""), user=user.email,
-                                    origin="resume", resume_of=rid, labels=parent.get("labels", []))
+                                    origin="resume", resume_of=rid, labels=parent.get("labels", []),
+                                    spot=body.spot if body.spot is not None else parent.get("spot"))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     await asyncio.to_thread(ctx.engine.dispatch)
@@ -375,9 +379,12 @@ async def relaunch(rid: str, request: Request, user: User = Depends(operator)):
     ctx = C(request)
     parent = _run(ctx, rid)
     p = _pipeline(ctx, parent["pipeline_id"])
-    run = ctx.engine.create_run(p, revision=parent.get("revision", ""), params=parent.get("params", {}),
-                                profile=parent.get("profile", ""), extra_config=parent.get("extra_config", ""),
-                                user=user.email, origin="relaunch", labels=parent.get("labels", []))
+    try:
+        run = ctx.engine.create_run(p, revision=parent.get("revision", ""), params=parent.get("params", {}),
+                                    profile=parent.get("profile", ""), extra_config=parent.get("extra_config", ""),
+                                    user=user.email, origin="relaunch", labels=parent.get("labels", []))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     await asyncio.to_thread(ctx.engine.dispatch)
     return public_run(ctx.store.get("runs", run["id"]))
 

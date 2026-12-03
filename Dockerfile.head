@@ -1,0 +1,12 @@
+# Nextflow head-job image: one short-lived Google Batch job per pipeline run.
+FROM eclipse-temurin:21-jre-jammy
+ARG NXF_VER=25.10.0
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+ENV NXF_VER=${NXF_VER} NXF_HOME=/opt/nxf-home NXF_ANSI_LOG=false
+RUN curl -fsSL https://get.nextflow.io | bash && mv nextflow /usr/local/bin/nextflow \
+    && chmod 755 /usr/local/bin/nextflow && nextflow -version
+# pre-fetch the Google plugin so each run starts faster (optional)
+RUN nextflow plugin install nf-google || echo "plugin prefetch skipped"
+COPY cockpit/headjob.py /opt/cockpit/headjob.py
+ENTRYPOINT ["python3", "/opt/cockpit/headjob.py"]

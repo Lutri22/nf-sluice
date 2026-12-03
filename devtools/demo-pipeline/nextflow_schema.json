@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "demo/rnaseq-lite pipeline parameters",
+  "description": "Demo RNA-seq style pipeline",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "description": "Where the data comes from and where results go.",
+      "required": [
+        "input",
+        "outdir"
+      ],
+      "properties": {
+        "input": {
+          "type": "string",
+          "format": "file-path",
+          "mimetype": "text/csv",
+          "pattern": "^\\S+\\.csv$",
+          "schema": "assets/schema_input.json",
+          "description": "Samplesheet with sample,fastq_1,fastq_2 columns.",
+          "help_text": "Build one from a bucket folder with the samplesheet builder.",
+          "fa_icon": "fas fa-file-csv",
+          "exists": true
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Output directory (gs:// path when running on Google Batch).",
+          "fa_icon": "fas fa-folder-open"
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address for completion summary.",
+          "pattern": "^([a-zA-Z0-9_\\-\\.]+)@([a-zA-Z0-9_\\-\\.]+)\\.([a-zA-Z]{2,5})$"
+        }
+      }
+    },
+    "reference_genome_options": {
+      "title": "Reference genome options",
+      "type": "object",
+      "description": "Reference genome and annotation.",
+      "properties": {
+        "genome": {
+          "type": "string",
+          "description": "iGenomes reference.",
+          "enum": [
+            "GRCh38",
+            "GRCh37",
+            "GRCm39",
+            "R64-1-1"
+          ],
+          "default": "GRCh38"
+        },
+        "fasta": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Custom genome FASTA (overrides --genome)."
+        },
+        "gtf": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Custom GTF annotation."
+        }
+      }
+    },
+    "alignment_options": {
+      "title": "Alignment & quantification",
+      "type": "object",
+      "properties": {
+        "aligner": {
+          "type": "string",
+          "enum": [
+            "star_salmon",
+            "star_rsem",
+            "hisat2"
+          ],
+          "default": "star_salmon",
+          "description": "Alignment route."
+        },
+        "skip_trimming": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip adapter trimming."
+        },
+        "min_mapped_reads": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Minimum % mapped reads to keep a sample."
+        },
+        "fail_at": {
+          "type": "string",
+          "description": "Demo only: make this process fail (e.g. STAR_ALIGN).",
+          "hidden": true
+        }
+      }
+    },
+    "max_job_request_options": {
+      "title": "Max job request options",
+      "type": "object",
+      "fa_icon": "fab fa-acquisitions-incorporated",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "default": 16,
+          "description": "Maximum CPUs per task.",
+          "hidden": true
+        },
+        "max_memory": {
+          "type": "string",
+          "default": "128.GB",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(K|M|G|T)?B$",
+          "hidden": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/input_output_options"
+    },
+    {
+      "$ref": "#/$defs/reference_genome_options"
+    },
+    {
+      "$ref": "#/$defs/alignment_options"
+    },
+    {
+      "$ref": "#/$defs/max_job_request_options"
+    }
+  ]
+}

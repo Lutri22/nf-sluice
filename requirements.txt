@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+requests>=2.31
+google-auth>=2.30
+google-cloud-storage>=2.17
+google-cloud-firestore>=2.16
+google-cloud-bigquery>=3.25   # only needed for actual billed cost
+jsonschema>=4.21

@@ -1,0 +1,14 @@
+# Builds both images: the Cloud Run app and the Batch head-job image.
+substitutions:
+  _REGION: europe-west1
+  _REPO: cockpit
+  _NXF_VER: 25.10.0
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/app:latest", "-f", "Dockerfile", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/head:latest", "-f", "Dockerfile.head",
+           "--build-arg", "NXF_VER=${_NXF_VER}", "."]
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/app:latest
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/head:latest

@@ -1,0 +1,95 @@
+// Settings: notifications, people, audit log, system configuration.
+import { api, html, esc, $, $$, ic, ago, when, toast, initials } from "../ui.js";
+import { session } from "../app.js";
+
+const SECTIONS = [["notifications", "Notifications", "bell"], ["people", "People", "users"], ["audit", "Audit log", "shield"], ["system", "System", "server"]];
+const ROLE_HELP = { viewer: "Can see runs, logs and results", operator: "Can also launch, cancel, schedule and add pipelines", admin: "Can do everything, including people and notifications" };
+
+export async function mount(root, { args }) {
+  let section = args[0] || (session.me.role === "admin" ? "notifications" : "system");
+  root.innerHTML = String(html`<div class="settings">
+    <nav class="settings-nav" aria-label="Settings"><h1>Settings</h1>${SECTIONS.map(([k, l, i]) => html`<a href="#/settings/${k}" data-s="${k}" class="${k !== "system" ? "admin-only" : ""}">${ic(i, { size: 17 })}<span>${l}</span></a>`)}</nav>
+    <div class="settings-body" id="sb"></div></div>`);
+  const body = $("#sb", root);
+
+  async function draw() {
+    $$("[data-s]", root).forEach((a) => a.toggleAttribute("aria-current", a.dataset.s === section));
+    body.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
+    if (section !== "system" && session.me.role !== "admin") { body.innerHTML = `<p class="muted">Only admins can change this.</p>`; return; }
+    await ({ notifications, people, audit, system })[section]();
+  }
+
+  async function notifications() {
+    const n = await api("/api/settings/notifications");
+    body.innerHTML = String(html`<header class="sb-head"><h2>Notifications</h2><p class="muted">Tell people when runs finish or fail, with the failing task and its error.</p></header>
+      <form id="nf" class="stack">
+        <fieldset class="card"><legend>When</legend>
+          <div class="chips">${[["failed", "A run fails"], ["succeeded", "A run succeeds"], ["cancelled", "A run is cancelled"]].map(([k, l]) => html`<label class="chip-check"><input type="checkbox" name="ev" value="${k}" ${n.events.includes(k) ? "checked" : ""}><span>${l}</span></label>`)}</div>
+        </fieldset>
+        <fieldset class="card"><legend>Slack</legend>
+          <div class="field"><label for="n-slack">Incoming webhook URL</label><input id="n-slack" value="${n.slack_webhook}" placeholder="https://hooks.slack.com/services/…" spellcheck="false">
+          <p class="hint">In Slack, create an app with an incoming webhook for the channel you want.</p></div></fieldset>
+        <fieldset class="card"><legend>Google Chat</legend>
+          <div class="field"><label for="n-gchat">Space webhook URL</label><input id="n-gchat" value="${n.gchat_webhook}" placeholder="https://chat.googleapis.com/v1/spaces/…" spellcheck="false">
+          <p class="hint">In the Chat space, open Apps &amp; integrations, then Webhooks.</p></div></fieldset>
+        <fieldset class="card"><legend>Email</legend>
+          ${n.email_configured ? "" : html`<div class="notice warn">${ic("info")}<p>Email needs an SMTP server. Set COCKPIT_SMTP_HOST, COCKPIT_SMTP_USER, COCKPIT_SMTP_PASSWORD and COCKPIT_SMTP_FROM, then restart.</p></div>`}
+          <label class="switch"><input type="checkbox" id="n-email" ${n.email_enabled ? "checked" : ""}><span></span>Send emails</label>
+          <label class="switch"><input type="checkbox" id="n-launcher" ${n.notify_launcher ? "checked" : ""}><span></span>Email the person who launched the run</label>
+          <div class="field mt"><label for="n-rcpt">Always email</label><input id="n-rcpt" value="${n.recipients.join(", ")}" placeholder="bioinfo-team@lab.org"></div>
+          <p class="hint">People can also tick “Email me when it finishes” when they launch.</p></fieldset>
+        ${!n.public_url ? html`<div class="notice warn">${ic("info")}<p>Set COCKPIT_PUBLIC_URL so messages can link to the run.</p></div>` : ""}
+        <div class="form-foot"><button type="button" id="n-test">${ic("bell", { size: 16 })} Send a test</button><span class="spacer"></span><button class="primary">Save</button></div>
+      </form>`);
+    const collect = () => ({
+      slack_webhook: $("#n-slack", body).value.trim(), gchat_webhook: $("#n-gchat", body).value.trim(),
+      email_enabled: $("#n-email", body).checked, notify_launcher: $("#n-launcher", body).checked,
+      recipients: $("#n-rcpt", body).value.split(/[,\s]+/).filter(Boolean),
+      events: $$("[name=ev]:checked", body).map((c) => c.value),
+    });
+    $("#nf", body).onsubmit = async (e) => { e.preventDefault(); try { await api("/api/settings/notifications", { method: "PUT", body: collect() }); toast("Notification settings saved"); notifications(); } catch (err) { toast(err.message, "error"); } };
+    $("#n-test", body).onclick = async () => {
+      try {
+        await api("/api/settings/notifications", { method: "PUT", body: collect() });
+        const r = await api("/api/settings/notifications/test", { method: "POST" });
+        r.ok ? toast("Test sent. Check your channels.") : toast("Some channels failed: " + r.problems.join("; "), "error");
+      } catch (err) { toast(err.message, "error"); }
+    };
+  }
+
+  async function people() {
+    const users = await api("/api/users");
+    const cloud = session.me.config.mode === "cloud";
+    body.innerHTML = String(html`<header class="sb-head"><h2>People</h2><p class="muted">${cloud ? "People sign in with Google through Identity-Aware Proxy. Give them access in IAP first, then set their role here." : "In local mode there's one user with full access. Deploy with IAP to share nf-cockpit with a team."}</p></header>
+      <div class="card flush">${users.length ? html`<div class="people">${users.map((u) => html`<div class="person"><span class="avatar">${initials(u.email)}</span><span class="grow"><b>${u.email}</b><small class="faint">Last seen ${ago(u.last_seen)}</small></span>
+        <select data-email="${u.email}" aria-label="Role for ${u.email}">${["viewer", "operator", "admin"].map((r) => html`<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`)}</select></div>`)}</div>`
+        : html`<div class="empty-block"><p class="muted">People appear here after they first sign in.</p></div>`}
+        <form id="add" class="add-person"><input id="add-email" placeholder="name@lab.org" aria-label="Email"><select id="add-role" aria-label="Role"><option>operator</option><option>viewer</option><option>admin</option></select><button>${ic("plus", { size: 16 })} Add</button></form></div>
+      <dl class="role-help">${Object.entries(ROLE_HELP).map(([r, h]) => html`<dt>${r}</dt><dd>${h}</dd>`)}</dl>`);
+    const setRole = async (email, role) => { try { await api(`/api/users/${encodeURIComponent(email)}`, { method: "PUT", body: { role } }); toast(`${email} is now ${role}`); } catch (e) { toast(e.message, "error"); } };
+    $$("[data-email]", body).forEach((s) => s.onchange = () => setRole(s.dataset.email, s.value));
+    $("#add", body).onsubmit = async (e) => { e.preventDefault(); const em = $("#add-email", body).value.trim(); if (!em.includes("@")) return toast("Enter an email address", "error"); await setRole(em, $("#add-role", body).value); people(); };
+  }
+
+  async function audit() {
+    const rows = await api("/api/audit?limit=300");
+    body.innerHTML = String(html`<header class="sb-head"><h2>Audit log</h2><p class="muted">Who did what, newest first.</p></header>
+      <div class="card flush"><div class="table-wrap tall"><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th></tr></thead><tbody>
+        ${rows.map((a) => html`<tr><td class="small nowrap">${when(a.ts)}</td><td class="small">${(a.user || "system").replace("local@localhost", "you")}</td><td><code>${a.action}</code></td>
+          <td class="small">${a.action.startsWith("run.") ? html`<a class="mono" href="#/runs/${a.target}">${a.target}</a>` : html`<span class="mono">${a.target}</span>`}${a.detail && Object.keys(a.detail).length ? html`<span class="sub mono">${JSON.stringify(a.detail).slice(0, 120)}</span>` : ""}</td></tr>`)}
+      </tbody></table></div></div>`);
+  }
+
+  async function system() {
+    const c = session.me.config;
+    const rows = [["Mode", c.mode === "cloud" ? "Cloud Run, head jobs on Google Batch" : "Local, head jobs on this machine"], ["Executor", c.executor], ["Project", c.project || "—"], ["Region", c.region],
+      ["Work directory", c.work_dir || "Nextflow default"], ["Spot VMs", c.spot ? "Yes" : "No"], ["Browsable storage", c.storage_roots.join(", ") || "None"],
+      ["Samplesheets saved to", c.staging_uri || "Not set"], ["Runs at once", c.max_concurrent_runs], ["Billing export", c.billing ? "Connected" : "Not connected"],
+      ["Price per vCPU hour", `$${c.prices.vcpu_hour}`], ["Price per GB hour", `$${c.prices.gb_hour}`]];
+    body.innerHTML = String(html`<header class="sb-head"><h2>System</h2><p class="muted">Set with COCKPIT_* environment variables; restart to change.</p></header>
+      <div class="card"><dl class="facts wide">${rows.map(([k, v]) => html`<dt>${k}</dt><dd class="${/directory|storage|saved/.test(k) ? "mono small" : ""}">${v}</dd>`)}</dl></div>`);
+  }
+
+  await draw();
+  return { async update({ args: a }) { section = a[0] || section; await draw(); } };
+}

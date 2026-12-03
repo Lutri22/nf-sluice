@@ -110,15 +110,16 @@ Open <http://127.0.0.1:8080>, then:
 ## Deployment
 
 > [!NOTE]
-> The VM and serverless deployment scripts are **beta**. If something doesn't work in your project, please [open an issue](https://github.com/Lutri22/nf-sluice/issues).
+> The VM, HPC and serverless setups are **beta**. If something doesn't work for you, please [open an issue](https://github.com/Lutri22/nf-sluice/issues).
 
-| | **Local** | **Existing VM** | **Serverless (Google Cloud)** |
-|---|---|---|---|
-| Best for | Trying it out, personal use | Teams already running Nextflow on a VM | Teams who want nothing running between pipelines |
-| Head job | Detached local process | Detached local process | One small Google Batch VM per run |
-| State | SQLite | SQLite | Firestore |
-| Schedules and triggers | Background loop (polls buckets every minute) | Background loop | Cloud Scheduler and Eventarc |
-| Sign-in | None (bind to `127.0.0.1`) | None (SSH tunnel) | Google, through IAP |
+| | **Local** | **Existing VM** | **HPC cluster** | **Serverless (Google Cloud)** |
+|---|---|---|---|---|
+| Best for | Trying it out, personal use | Teams already running Nextflow on a VM | SLURM, LSF, SGE or PBS sites | Teams who want nothing running between pipelines |
+| Tasks run on | Google Batch (or any executor) | Google Batch | Cluster jobs | Google Batch |
+| Head job | Detached local process | Detached local process | Detached process on a submit node | One small Google Batch VM per run |
+| State | SQLite | SQLite | SQLite | Firestore |
+| Sign-in | None (bind to `127.0.0.1`) | None (SSH tunnel) | Single sign-on (OpenID Connect), or an SSH tunnel | Google, through IAP |
+| Guide | below | below | [docs/deploy-hpc.md](docs/deploy-hpc.md) | below, and [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md) |
 
 ### Local
 
@@ -182,7 +183,11 @@ All settings are `SLUICE_*` environment variables; [`.env.example`](.env.example
 | `SLUICE_STAGING_URI` | Where built samplesheets are written |
 | `SLUICE_SPOT` | Run tasks on spot VMs (head jobs always use standard VMs) |
 | `SLUICE_EXTRA_CONFIG` | Nextflow config appended to every run |
-| `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`) or `iap` |
+| `SLUICE_AUTH` | `none` (local; bind to `127.0.0.1`), `iap` (Google IAP) or `oidc` (single sign-on: Keycloak, Entra ID, Okta, Google…; see the [HPC guide](docs/deploy-hpc.md#a-team-single-sign-on-behind-https)) |
+| `SLUICE_OIDC_ISSUER`, `SLUICE_OIDC_CLIENT_ID`, `SLUICE_OIDC_CLIENT_SECRET`, `SLUICE_SESSION_SECRET` | Required with `oidc`. Secrets can also come from a file: `…_FILE` |
+| `SLUICE_OIDC_ADMIN_GROUPS`, `SLUICE_OIDC_OPERATOR_GROUPS` | Optional: roles from groups in the ID token |
+| `SLUICE_HPC_QUEUE`, `SLUICE_HPC_CLUSTER_OPTIONS`, `SLUICE_HPC_QUEUE_SIZE` | With `SLUICE_EXECUTOR=slurm`, `lsf`, `sge`, `pbs`, …: queue, extra scheduler options (e.g. `--account=lab`), and most jobs queued at once |
+| `SLUICE_COSTS` | Show dollar estimates; on for Google Batch, off for clusters and local runs |
 | `SLUICE_IAP_AUDIENCE` | Required with `iap`: the audience IAP signs tokens for. `deploy.sh` sets it. |
 | `SLUICE_ALLOWED_HOSTS` | With `none`: extra host names to answer besides `localhost` (see [Security](#security)) |
 | `SLUICE_GIT_CREDENTIALS` (or `…_FILE`) | Tokens for private pipeline repositories: a JSON list of `{prefix, secret or token_env}`, one per repository, group or server. See the [corporate guide](docs/deploy-gcp-corporate.md#8-configuration) |

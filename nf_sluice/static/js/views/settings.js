@@ -82,10 +82,13 @@ export async function mount(root, { args }) {
 
   async function system() {
     const c = session.me.config;
-    const rows = [["Mode", c.mode === "cloud" ? "Cloud Run, head jobs on Google Batch" : "Local, head jobs on this machine"], ["Executor", c.executor], ["Project", c.project || "—"], ["Region", c.region],
-      ["Work directory", c.work_dir || "Nextflow default"], ["Spot VMs", c.spot ? "Yes" : "No"], ["Browsable storage", c.storage_roots.join(", ") || "None"],
-      ["Samplesheets saved to", c.staging_uri || "Not set"], ["Runs at once", c.max_concurrent_runs], ["Billing export", c.billing ? "Connected" : "Not connected"],
-      ["Price per vCPU hour", `$${c.prices.vcpu_hour}`], ["Price per GB hour", `$${c.prices.gb_hour}`]];
+    const sign = { none: "None (localhost only)", iap: "Google Identity-Aware Proxy", oidc: "OpenID Connect" }[c.auth] || c.auth;
+    const rows = [["Mode", c.mode === "cloud" ? "Cloud Run, head jobs on Google Batch" : "Local, head jobs on this machine"], ["Executor", c.executor],
+      ...(c.hpc ? [["Queue", c.queue || "Cluster default"]] : [["Project", c.project || "—"], ["Region", c.region], ["Spot VMs", c.spot ? "Yes" : "No"]]),
+      ["Sign-in", sign], ["Work directory", c.work_dir || "Nextflow default"], ["Browsable storage", c.storage_roots.join(", ") || "None"],
+      ["Samplesheets saved to", c.staging_uri || "Not set"], ["Runs at once", c.max_concurrent_runs],
+      ...(c.costs ? [["Billing export", c.billing ? "Connected" : "Not connected"], ["Price per vCPU hour", `$${c.prices.vcpu_hour}`],
+        ["Price per GB hour", `$${c.prices.gb_hour}`]] : [["Cost estimates", "Off (turn on with SLUICE_COSTS=true)"]])];
     body.innerHTML = String(html`<header class="sb-head"><h2>System</h2><p class="muted">Set with SLUICE_* environment variables; restart to change.</p></header>
       <div class="card"><dl class="facts wide">${rows.map(([k, v]) => html`<dt>${k}</dt><dd class="${/directory|storage|saved/.test(k) ? "mono small" : ""}">${v}</dd>`)}</dl></div>`);
   }

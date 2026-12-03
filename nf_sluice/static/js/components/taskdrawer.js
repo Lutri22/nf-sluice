@@ -12,7 +12,7 @@ export const EXIT_HINTS = {
 
 export function batchUrl(t) {
   const cfg = session.me.config;
-  return t.native_id && cfg.project
+  return t.native_id && cfg.project && cfg.executor === "google-batch"
     ? `https://console.cloud.google.com/batch/jobsDetail/regions/${cfg.region}/jobs/${encodeURIComponent(t.native_id)}/details?project=${cfg.project}` : null;
 }
 
@@ -41,7 +41,8 @@ export async function openTask(runId, task) {
       ${task.workdir ? html`<div><span>Work directory</span><code>${task.workdir}</code><button class="icon-btn sm" data-copy="${task.workdir}" aria-label="Copy path">${ic("copy", { size: 15 })}</button></div>` : ""}
       ${task.container ? html`<div><span>Container</span><code>${task.container}</code></div>` : ""}
       ${task.hash ? html`<div><span>Hash</span><code>${task.hash}</code></div>` : ""}
-      ${batchUrl(task) ? html`<div><span>Batch job</span><a href="${batchUrl(task)}" target="_blank" rel="noopener">${task.native_id} ${ic("external", { size: 13 })}</a></div>` : ""}
+      ${batchUrl(task) ? html`<div><span>Batch job</span><a href="${batchUrl(task)}" target="_blank" rel="noopener">${task.native_id} ${ic("external", { size: 13 })}</a></div>`
+        : task.native_id && session.me.config.hpc ? html`<div><span>Cluster job</span><span class="mono">${task.native_id}</span></div>` : ""}
     </div>
     <div class="seg-tabs" role="tablist">${files.map(([f, l]) => html`<button role="tab" data-file="${f}" aria-selected="${f === cur}">${l}</button>`)}</div>
     <pre class="file-view" id="fv" tabindex="0"></pre>

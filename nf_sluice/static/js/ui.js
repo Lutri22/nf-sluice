@@ -34,6 +34,11 @@ export async function api(path, { method = "GET", body } = {}) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
+  if (res.status === 401 && data && data.message === "Please sign in") {
+    // OpenID Connect session missing or expired: sign in again, then come back here
+    location.href = `/auth/login?next=${encodeURIComponent("/" + location.hash)}`;
+    return new Promise(() => {});
+  }
   if (!res.ok) {
     const err = new Error((data && data.message) || `${res.status} ${res.statusText}`);
     err.errors = data && data.errors;
@@ -85,6 +90,8 @@ export function bytes(n) {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
 }
+// Set at start-up from /api/me: whether dollar estimates are shown (off on HPC by default)
+export const features = { costs: true };
 export const money = (v) => (v == null ? "—" : v > 0 && v < 0.01 ? "< $0.01" : `$${v.toFixed(2)}`);
 export function runDuration(run) {
   const start = run.started_at || run.submitted_at;

@@ -49,27 +49,48 @@ def resolve_user(request: Request) -> User:
     s = ctx.settings
     if s.auth == "none":
         return User("local@localhost", "admin")
-    if s.auth != "iap":
+    groups: list[str] = []
+    if s.auth == "iap":
+        token = request.headers.get("x-goog-iap-jwt-assertion")
+        if not token:
+            raise HTTPException(401, "Missing IAP assertion; is the app behind IAP?")
+        if not s.iap_audience:  # load_settings refuses to start without one; never verify without it
+            raise HTTPException(500, "SLUICE_IAP_AUDIENCE is not set")
+        email = _verify_iap(token, s.iap_audience)
+    elif s.auth == "oidc":
+        from .oidc import session_from
+        session = session_from(request, s)
+        if not session:
+            raise HTTPException(401, "Please sign in")
+        email, groups = session["email"], session.get("groups") or []
+    else:
         raise HTTPException(500, f"Unknown auth mode {s.auth!r}")
-    token = request.headers.get("x-goog-iap-jwt-assertion")
-    if not token:
-        raise HTTPException(401, "Missing IAP assertion; is the app behind IAP?")
-    if not s.iap_audience:  # load_settings refuses to start without one; never verify without it
-        raise HTTPException(500, "SLUICE_IAP_AUDIENCE is not set")
-    email = _verify_iap(token, s.iap_audience)
     if s.allowed_domains and email.split("@")[-1] not in s.allowed_domains:
         raise HTTPException(403, "Your domain is not allowed")
-    store = ctx.store
+    return _user_record(ctx, email, groups)
+
+
+def _user_record(ctx, email: str, groups: list[str]) -> User:
+    """Create or refresh the user's record and work out their role.
+
+    Admins listed in SLUICE_ADMINS, or members of an admin group, are always admins. Members of an
+    operator group are at least operators. Otherwise the role an admin set (or the default) applies.
+    """
+    s, store = ctx.settings, ctx.store
     row = store.get("users", email)
     now = time.time()
+    floor = "admin" if (email in s.admins or set(groups) & set(s.oidc_admin_groups)) else \
+        "operator" if set(groups) & set(s.oidc_operator_groups) else None
     if row is None:
-        role = "admin" if email in s.admins else s.default_role
+        role = floor or s.default_role
         store.set("users", email, {"email": email, "role": role, "created_at": now, "last_seen": now})
         store.audit(email, "user.first_login", email, {"role": role})
     else:
-        role = "admin" if email in s.admins else row.get("role", s.default_role)
+        role = row.get("role", s.default_role)
         if not row.get("last_seen") or now - row["last_seen"] > 300:
             store.patch("users", email, {"last_seen": now})
+    if floor and ROLES.index(floor) > ROLES.index(role):
+        role = floor
     return User(email, role)
 
 

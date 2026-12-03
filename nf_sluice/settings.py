@@ -26,11 +26,30 @@ def _load_dotenv(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+        value = value.strip()
+        # Remove one pair of surrounding quotes only: a value such as Nextflow config may end in a
+        # quote of its own (cacheDir = '/data/containers').
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
+
+
+HPC_EXECUTORS = {"slurm", "lsf", "sge", "pbs", "pbspro", "moab", "nqsii", "oar", "hq", "flux", "bridge", "condor"}
 
 
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
+
+
+def _secret(name: str) -> str:
+    """A secret from NAME, or from the file named by NAME_FILE (e.g. a mounted secret)."""
+    path = os.environ.get(f"{name}_FILE", "").strip()
+    if path:
+        try:
+            return Path(path).expanduser().read_text().strip()
+        except OSError as exc:
+            raise RuntimeError(f"Cannot read {name}_FILE: {exc}") from exc
+    return _env(name)
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -103,6 +122,28 @@ class Settings:
     git_credentials: list[Credential] = field(default_factory=list)
     # Batch VMs without public IPs (needs Cloud NAT or Private Google Access on the subnet)
     batch_private_ip: bool = False
+    # HPC schedulers (SLUICE_EXECUTOR=slurm, lsf, sge, pbs, pbspro, …)
+    hpc_queue: str = ""              # Nextflow process.queue (partition / queue)
+    hpc_cluster_options: str = ""    # process.clusterOptions, e.g. --account=genomics
+    hpc_queue_size: int = 0          # executor.queueSize: most jobs in the queue at once (0: Nextflow's default)
+    # Dollar estimates make sense for cloud executors; clusters that charge per CPU-hour can turn
+    # them on and set SLUICE_PRICE_*.
+    costs: bool = True
+    # OpenID Connect sign-in (SLUICE_AUTH=oidc): Keycloak, Microsoft Entra ID, Okta, Google, …
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str = field(default="", repr=False)
+    oidc_scopes: str = "openid email profile"
+    oidc_email_claim: str = "email"
+    oidc_groups_claim: str = "groups"
+    oidc_admin_groups: list[str] = field(default_factory=list)
+    oidc_operator_groups: list[str] = field(default_factory=list)
+    session_secret: str = field(default="", repr=False)
+    session_hours: int = 12
+
+    @property
+    def is_hpc(self) -> bool:
+        return self.executor in HPC_EXECUTORS
 
     @property
     def is_cloud(self) -> bool:
@@ -178,6 +219,20 @@ def load_settings() -> Settings:
         smtp_tls=_bool("SLUICE_SMTP_TLS", True),
         allowed_hosts=[h.lower() for h in _list("SLUICE_ALLOWED_HOSTS")],
         batch_private_ip=_bool("SLUICE_BATCH_PRIVATE_IP", False),
+        hpc_queue=_env("SLUICE_HPC_QUEUE"),
+        hpc_cluster_options=_env("SLUICE_HPC_CLUSTER_OPTIONS"),
+        hpc_queue_size=int(_env("SLUICE_HPC_QUEUE_SIZE", "0") or 0),
+        costs=_bool("SLUICE_COSTS", executor not in HPC_EXECUTORS and executor != "local"),
+        oidc_issuer=_env("SLUICE_OIDC_ISSUER").rstrip("/"),
+        oidc_client_id=_env("SLUICE_OIDC_CLIENT_ID"),
+        oidc_client_secret=_secret("SLUICE_OIDC_CLIENT_SECRET"),
+        oidc_scopes=_env("SLUICE_OIDC_SCOPES", "openid email profile"),
+        oidc_email_claim=_env("SLUICE_OIDC_EMAIL_CLAIM", "email"),
+        oidc_groups_claim=_env("SLUICE_OIDC_GROUPS_CLAIM", "groups"),
+        oidc_admin_groups=_list("SLUICE_OIDC_ADMIN_GROUPS"),
+        oidc_operator_groups=_list("SLUICE_OIDC_OPERATOR_GROUPS"),
+        session_secret=_secret("SLUICE_SESSION_SECRET"),
+        session_hours=int(_env("SLUICE_SESSION_HOURS", "12")),
     )
     raw = _env("SLUICE_GIT_CREDENTIALS")
     path = _env("SLUICE_GIT_CREDENTIALS_FILE")
@@ -206,6 +261,18 @@ def load_settings() -> Settings:
                                   ("SLUICE_INGEST_URL", os.environ.get("SLUICE_INGEST_URL"))] if not v]
         if missing:
             raise RuntimeError(f"Cloud mode needs: {', '.join(missing)}")
+    if s.auth not in ("none", "iap", "oidc"):
+        raise RuntimeError(f"SLUICE_AUTH must be none, iap or oidc, not {s.auth!r}")
+    if s.auth == "oidc" and s.role in ("all", "ui"):
+        missing = [n for n, v in [("SLUICE_OIDC_ISSUER", s.oidc_issuer), ("SLUICE_OIDC_CLIENT_ID", s.oidc_client_id),
+                                  ("SLUICE_SESSION_SECRET", s.session_secret),
+                                  ("SLUICE_PUBLIC_URL", os.environ.get("SLUICE_PUBLIC_URL"))] if not v]
+        if missing:
+            raise RuntimeError(f"SLUICE_AUTH=oidc needs: {', '.join(missing)}")
+        if len(s.session_secret) < 32:
+            raise RuntimeError("SLUICE_SESSION_SECRET must be at least 32 characters (e.g. `openssl rand -hex 32`)")
+        if not s.oidc_issuer.startswith("https://") and not s.oidc_issuer.startswith("http://127.0.0.1"):
+            raise RuntimeError("SLUICE_OIDC_ISSUER must be an https:// URL")
     if s.auth == "iap" and s.role in ("all", "ui") and not s.iap_audience:
         raise RuntimeError("SLUICE_AUTH=iap needs SLUICE_IAP_AUDIENCE, the audience IAP signs its tokens for. "
                            "For Cloud Run it is /projects/PROJECT_NUMBER/locations/REGION/services/SERVICE_NAME")

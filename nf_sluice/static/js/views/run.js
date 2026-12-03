@@ -1,7 +1,7 @@
 // One run: header with actions, failure summary, and tabs for graph, tasks,
 // timeline, logs, resources and details. Updates live over SSE.
 import { api, html, raw, esc, $, $$, ic, glyph, lane, duration, runDuration, money, when, ago, bytes, toast, copy,
-  shortProcess, originLabel, TASK_CLASS, STATUS_LABEL, menu, confirmDialog, statusText } from "../ui.js";
+  shortProcess, originLabel, TASK_CLASS, STATUS_LABEL, menu, confirmDialog, statusText, features } from "../ui.js";
 import { createDag, dagFromTasks } from "../components/dag.js";
 import { createTimeline } from "../components/timeline.js";
 import { openTask, EXIT_HINTS } from "../components/taskdrawer.js";
@@ -55,7 +55,7 @@ export async function mountRun(root, id, { onChange } = {}) {
         <div class="progress-line">${statusText(run.status)}<span class="muted">${active && run.status !== "running" ? PHASE[run.phase] || run.phase : ""}</span>
           <span class="spacer"></span>
           <span class="nums">${total ? html`<span><b>${done}</b>/${total} tasks</span>` : ""}${c.RUNNING ? html`<span class="n-run">${c.RUNNING} running</span>` : ""}${c.FAILED ? html`<span class="n-fail">${c.FAILED} failed</span>` : ""}
-          <span>${duration(runDuration(run))}</span><span>${money(data.cost_live?.estimate)}</span></span></div>
+          <span>${duration(runDuration(run))}</span>${features.costs ? html`<span>${money(data.cost_live?.estimate)}</span>` : ""}</span></div>
         ${lane(c, { big: true })}
       </div>`);
     const b = (sel, fn) => { const el = $(sel, root); el && (el.onclick = fn); };
@@ -239,13 +239,18 @@ export async function mountRun(root, id, { onChange } = {}) {
     const c = TERMINAL.has(run.status) && run.cost ? run.cost : data.cost_live;
     const max = Math.max(...c.by_process.map((x) => x.cost), 0.0001);
     el.innerHTML = String(html`<div class="res-grid">
-      <section class="card wide cost-card">
+      ${features.costs ? html`<section class="card wide cost-card">
         <div><h2>Compute cost</h2>
         <p class="big-number">${money(c.estimate)}<small>${TERMINAL.has(run.status) ? "estimated" : "so far"}</small></p>
         <p class="faint small">Requested CPUs and memory × VM time × your prices${c.assumptions.spot ? `, spot at ${Math.round(c.assumptions.spot_factor * 100)}%` : ""}. ${c.cpu_hours} CPU hours.</p>
         <div id="billed"></div></div>
         <div class="bars">${c.by_process.slice(0, 8).map((x) => html`<div class="bar-row"><span title="${x.process}">${x.process}</span><span class="track"><i style="width:${(x.cost / max) * 100}%"></i></span><span class="num">${money(x.cost)}</span></div>`)}</div>
-      </section>
+      </section>` : html`<section class="card wide cost-card">
+        <div><h2>Compute used</h2>
+        <p class="big-number">${c.cpu_hours}<small>CPU hours ${TERMINAL.has(run.status) ? "reserved" : "so far"}</small></p>
+        <p class="faint small">Requested CPUs × run time of every task. The bars show each process's share of the reserved CPU and memory.</p></div>
+        <div class="bars">${c.by_process.slice(0, 8).map((x) => html`<div class="bar-row"><span title="${x.process}">${x.process}</span><span class="track"><i style="width:${(x.cost / max) * 100}%"></i></span><span class="num">${Math.round((x.cost / Math.max(c.estimate, 1e-9)) * 100)}%</span></div>`)}</div>
+      </section>`}
       <section class="card wide"><h2>Right-sizing</h2><div id="tune"><p class="faint">Analysing…</p></div></section>
     </div>`);
     try {
@@ -253,6 +258,7 @@ export async function mountRun(root, id, { onChange } = {}) {
       renderTuning($("#tune", el), t, { pipelineId: run.pipeline_id, scopeText: "For this run.", onApplied: onChange });
     } catch (e) { $("#tune", el).innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     const b = $("#billed", el);
+    if (!b) return;
     if (!session.me.config.billing) { b.innerHTML = `<p class="faint small">Connect the Cloud Billing export to see the billed amount. Batch resources carry the label <code>sluice-run=${esc(run.id)}</code>.</p>`; return; }
     try {
       const r = await api(`/api/runs/${id}/billing`);

@@ -2,7 +2,9 @@
 
 All notable changes to nf-sluice are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
 
 The first public release.
 
@@ -65,4 +67,5 @@ These were found by the new integration tests with real Nextflow:
 - The web interface loads nothing from other sites: its fonts are bundled (SIL Open Font License), so browsers no longer contact Google Fonts, and the UI looks right on offline clusters.
 - Examples in the docs use reserved `example.com` domains, so copying one unchanged can't send a token or grant access to a real outside domain.
 
+[Unreleased]: https://github.com/Lutri22/nf-sluice/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Lutri22/nf-sluice/releases/tag/v0.1.0

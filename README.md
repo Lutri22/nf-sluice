@@ -14,7 +14,7 @@
   <a href="https://github.com/Lutri22/nf-sluice/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/Lutri22/nf-sluice/actions/workflows/tests.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg">
-  <img alt="For Nextflow" src="https://img.shields.io/badge/for-Nextflow-0dc09d.svg">
+  <img alt="For Nextflow" src="https://img.shields.io/badge/for-Nextflow-555555.svg">
   <img alt="Google Batch" src="https://img.shields.io/badge/runs%20on-Google%20Batch-4285F4.svg">
 </p>
 

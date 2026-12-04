@@ -25,7 +25,7 @@ export async function mount(root, { args }) {
       body.innerHTML = String(html`<header class="sb-head"><h2>Budget</h2></header><div class="notice">${ic("info")}<p>Budgets use nf-sluice's cost estimates, which are off for this executor. Turn them on with SLUICE_COSTS=true and set your prices to use budgets.</p></div>`);
       return;
     }
-    body.innerHTML = String(html`<header class="sb-head"><h2>Budget</h2><p class="muted">Limits on nf-sluice's estimated cost. The Cloud Billing export shows the real amount, hours later.</p></header>
+    body.innerHTML = String(html`<header class="sb-head"><h2>Budget</h2><p class="muted">Limits on nf-sluice's estimated cost, checked about once a minute. They are a safety net, not a hard cap: the real amount comes from Cloud Billing, hours later, so keep a budget alert there too.</p></header>
       <form id="bf" class="stack">
         <div class="card"><dl class="facts"><dt>Estimated spend this month</dt><dd><b>${money(b.month_spend)}</b>${b.monthly_limit ? html` of ${money(b.monthly_limit)}` : ""}</dd></dl></div>
         <fieldset class="card"><legend>Limits</legend>

@@ -35,7 +35,7 @@ The first public release.
 - Locally, on an existing VM, on an **HPC cluster** (SLURM, LSF, SGE, PBS and the other schedulers Nextflow supports; see [docs/deploy-hpc.md](docs/deploy-hpc.md)), or serverless on Cloud Run and Google Batch.
 - Nextflow 25.10 and newer; CI tests 25.10 and 26.10.
 - A Python package with an `nf-sluice` command (`pipx install nf-sluice`, then `nf-sluice demo` or `nf-sluice serve`), and container images on GitHub Container Registry. `deploy/gcp/deploy.sh IMAGE_TAG=0.1.0` deploys the published images.
-- `deploy/gcp/deploy.sh` is safe in projects with other workloads: everything it creates is named after `NAME`, it uses its own Firestore database and a folder in `BUCKET`, and it can reuse an existing service account.
+- `deploy/gcp/deploy.sh` is designed for projects with other workloads: everything it creates is named after `NAME`, it uses its own Firestore database and a folder in `BUCKET`, and it can reuse an existing service account.
 - A step-by-step guide for setting nf-sluice up by hand in an existing or corporate Google Cloud project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
 - Batch VMs without public IPs (`SLUICE_BATCH_PRIVATE_IP`).
 

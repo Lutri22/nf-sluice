@@ -90,8 +90,8 @@ Open <http://127.0.0.1:8080>, then:
 
 - **Cost per run and per process**, estimated live from requested resources, VM time and your prices. Every Batch resource is labelled `sluice-run=<id>`, so the Cloud Billing export can report the actual amount.
 - **Right-sizing.** nf-sluice compares requested and used CPU and memory per process, across one run or a pipeline's recent runs. It flags tasks close to their memory limit, estimates the savings, and saves the suggested `withName` config to the pipeline in one click.
-- **Budget limits** per run and per month (*Settings → Budget*): warn, or stop a run that passes its limit and hold new launches once the month's limit is reached.
-- **Spot VMs without the risk.** Tasks whose spot VM is reclaimed are retried (`SLUICE_SPOT_ATTEMPTS`). If spot VMs keep being reclaimed, nf-sluice resumes the run once on standard VMs, reusing everything already finished.
+- **Budget limits** per run and per month (*Settings → Budget*): warn, or stop a run that passes its limit and hold new launches once the month's limit is reached. Limits are checked against the estimates about once a minute, so they are a safety net, not a hard cap: keep a [Google Cloud budget alert](https://cloud.google.com/billing/docs/how-to/budgets) as well.
+- **Spot VMs with a fallback.** Tasks whose spot VM is reclaimed are retried (`SLUICE_SPOT_ATTEMPTS`). If spot VMs keep being reclaimed, nf-sluice resumes the run once on standard VMs, reusing everything already finished.
 
 ### Look at the results
 
@@ -259,7 +259,7 @@ Without sign-in, nf-sluice only answers requests addressed to `localhost`, so a 
 
 ## License and trademarks
 
-nf-sluice is released under the [MIT License](LICENSE). It is provided as is: cost figures are estimates, and you are responsible for the cloud resources it starts.
+nf-sluice is released under the [MIT License](LICENSE) and provided **as is, without warranty of any kind**. You run it at your own risk and are responsible for the cloud and cluster resources it starts, and for what they cost. Cost figures, budget limits and right-sizing suggestions are estimates: they can be wrong or late, and they don't replace your cloud provider's billing, budgets and quotas. Try new pipelines and settings on small runs first.
 
 Third-party software: the web interface bundles the Onest and JetBrains Mono fonts (SIL Open Font License 1.1, in `nf_sluice/static/fonts`), so it loads nothing from other sites. The head-job image includes Nextflow (Apache License 2.0) on Eclipse Temurin; Nextflow's licence is in the image at `/usr/share/doc/nextflow/COPYING`.
 

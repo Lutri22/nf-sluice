@@ -1,5 +1,5 @@
 """Right-sizing: compare what each process asked for with what it used, and
-suggest Nextflow `withName` settings that would cut cost without OOM risk."""
+suggest Nextflow `withName` settings that would cost less while keeping headroom against running out of memory."""
 from __future__ import annotations
 
 import math

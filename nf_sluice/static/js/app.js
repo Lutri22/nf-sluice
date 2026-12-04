@@ -77,6 +77,7 @@ function shell() {
   $("#me").onclick = (e) => menu(e.currentTarget, [
     { label: me.config.mode === "cloud" ? "Hosted on Cloud Run" : "Running locally", icon: "server", run: () => (location.hash = "#/settings/system") },
     { label: "Keyboard shortcuts", icon: "terminal", run: shortcutsHelp, hint: "?" },
+    { label: `Theme: ${{ system: "System", light: "Light", dark: "Dark" }[theme()]}`, icon: "sparkle", run: cycleTheme },
     { label: "API docs", icon: "external", run: () => window.open("/docs", "_blank") },
     ...(me.config.auth === "oidc" ? [{ label: "Sign out", icon: "left", run: () => (location.href = "/auth/logout") }] : []),
   ]);
@@ -84,6 +85,23 @@ function shell() {
   document.body.classList.toggle("is-admin", me.role === "admin");
   document.body.classList.toggle("can-operate", me.role !== "viewer");
 }
+
+// Theme: system (follows the OS), light or dark. index.html applies it before first paint.
+const theme = () => localStorage.getItem("sluice-theme") || "system";
+function applyTheme() {
+  const t = theme();
+  const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  window.dispatchEvent(new Event("sluice-theme"));
+}
+function cycleTheme() {
+  const next = { system: "light", light: "dark", dark: "system" }[theme()];
+  localStorage.setItem("sluice-theme", next);
+  applyTheme();
+  toast(`Theme: ${{ system: "follows your system", light: "light", dark: "dark" }[next]}`);
+  shell();
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
 function shortcutsHelp() {
   import("./ui.js").then(({ modal }) => modal(`<h2>Keyboard shortcuts</h2><dl class="keys">

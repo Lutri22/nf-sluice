@@ -2,7 +2,16 @@
 import { duration, shortProcess, esc } from "../ui.js";
 
 const ROW = 16, LABEL_W = 230, TOP = 28;
-const COLORS = { COMPLETED: "#1e8656", CACHED: "#8c80c4", RUNNING: "#2f5bea", SUBMITTED: "#b7891c", FAILED: "#c23a2b", ABORTED: "#8a8f8d" };
+// Colours come from the theme's CSS variables, so the canvas follows light and dark mode
+function palette() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name) => css.getPropertyValue(name).trim();
+  return {
+    status: { COMPLETED: v("--done"), CACHED: v("--cached"), RUNNING: v("--running"), SUBMITTED: v("--queued"),
+              FAILED: v("--failed"), ABORTED: v("--aborted") },
+    faint: v("--ink-3"), line: v("--line"), stripe: v("--sunk"), ink: v("--ink"),
+  };
+}
 
 export function createTimeline(container) {
   container.innerHTML = `<canvas></canvas>`;
@@ -34,10 +43,11 @@ export function createTimeline(container) {
     plotW = cssW - LABEL_W - 16;
     const X = (t) => LABEL_W + ((t - t0) / (t1 - t0)) * plotW;
     const font = getComputedStyle(document.body).fontFamily;
+    const P = palette();
     // axis
     ctx.font = `11.5px ${font}`;
-    ctx.fillStyle = "#7d918d";
-    ctx.strokeStyle = "#e3e9e6";
+    ctx.fillStyle = P.faint;
+    ctx.strokeStyle = P.line;
     const span = t1 - t0;
     const step = [1e3, 5e3, 15e3, 3e4, 6e4, 3e5, 6e5, 18e5, 36e5, 72e5, 216e5, 432e5, 864e5].find((s) => span / s <= 10) || 864e5;
     for (let t = 0; t <= span; t += step) {
@@ -49,13 +59,13 @@ export function createTimeline(container) {
     let lastProc = null;
     rows.forEach((t, i) => {
       const y = TOP + i * ROW;
-      if (i % 2) { ctx.fillStyle = "#f7f9f8"; ctx.fillRect(0, y, cssW, ROW); }
-      ctx.fillStyle = t.process !== lastProc ? "#18302d" : "#7d918d";
+      if (i % 2) { ctx.fillStyle = P.stripe; ctx.fillRect(0, y, cssW, ROW); }
+      ctx.fillStyle = t.process !== lastProc ? P.ink : P.faint;
       ctx.font = `${t.process !== lastProc ? 600 : 400} 12px ${font}`;
       const label = (t.process !== lastProc ? shortProcess(t.process) : "") + (t.tag ? ` ${t.tag}` : "");
       ctx.fillText(label.length > 34 ? label.slice(0, 33) + "…" : label, 10, y + 12);
       lastProc = t.process;
-      const color = COLORS[t.status] || "#8a8f8d";
+      const color = P.status[t.status] || P.faint;
       if (t.submit && t.start) {
         ctx.fillStyle = color + "40";
         ctx.fillRect(X(t.submit), y + 4, Math.max(X(t.start) - X(t.submit), 1), ROW - 8);

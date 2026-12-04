@@ -33,6 +33,7 @@ The first public release.
 - **Budget limits** per run and per calendar month, set by admins: warn, or stop runs and hold launches. Scheduled and triggered runs that are held show why.
 - **Spot VMs**: tasks whose spot VM is reclaimed are retried (`google.batch.maxSpotAttempts`, default 3 here; Nextflow's own default is 0). A run that still fails that way is resumed once on standard VMs, and any run can be resumed on standard VMs by hand.
 - The demo's simulated runs now write an nf-core-style results folder.
+- **Dark mode**, following the system setting by default; switch between system, light and dark in the account menu.
 - **Single sign-on with OpenID Connect** (`SLUICE_AUTH=oidc`): Keycloak, Microsoft Entra ID, Okta, Google and other providers, with PKCE, signed HTTP-only sessions and optional group-based roles.
 
 ### Fixed

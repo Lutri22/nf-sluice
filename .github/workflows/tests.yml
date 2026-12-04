@@ -34,3 +34,39 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Run tests (no cloud access needed)
         run: python -m pytest -q tests
+
+  real-nextflow:
+    # The same app, head job and API, driven by real Nextflow instead of the simulator, so
+    # changes in Nextflow's events, trace or DAG output are caught. Bump NXF_VER deliberately.
+    name: Real Nextflow ${{ matrix.nextflow }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        nextflow: ["25.10.0"]
+    env:
+      NXF_VER: ${{ matrix.nextflow }}
+      NXF_ANSI_LOG: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies and Nextflow
+        run: |
+          pip install -r requirements-dev.txt
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://get.nextflow.io -o "$HOME/.local/bin/nextflow"
+          chmod +x "$HOME/.local/bin/nextflow"
+          "$HOME/.local/bin/nextflow" -version
+      - name: Run the real-Nextflow tests
+        run: SLUICE_TEST_NEXTFLOW="$HOME/.local/bin/nextflow" python -m pytest -q tests/test_real_nextflow.py -rA

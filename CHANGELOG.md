@@ -27,7 +27,16 @@ The first public release.
 - Batch VMs without public IPs (`SLUICE_BATCH_PRIVATE_IP`), and a separate Firestore database (`SLUICE_FIRESTORE_DB`).
 - A step-by-step guide for setting nf-sluice up by hand in an existing or corporate project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
 
+### Fixed
+
+These were found by the new integration tests with real Nextflow:
+- Pipelines in a local folder failed straight away when a release was chosen, because Nextflow refuses `-r` for local scripts. The head job now checks out the chosen release and runs that.
+- Tasks reused from the cache on `-resume` were missing from the run view: Nextflow's weblog doesn't report them, so they are now read from its trace file.
+- A failed run's message now always names the failing task, e.g. *ALIGN (LIVER_2) failed with exit code 137*. Before, it was often just the task's last error line.
+
 ### Changed
+
+- CI also runs the app against **real Nextflow** (a pinned version), not just the simulator.
 
 - `deploy/gcp/deploy.sh` is now safe in projects with other workloads. Everything it creates is named after `NAME`, it uses its own Firestore database and a folder in `BUCKET`, it only sets lifecycle rules on a bucket it creates itself, and it can reuse an existing service account (`HEAD_SA`).
 

@@ -550,3 +550,46 @@ dl.facts.wide { grid-template-columns: 200px 1fr; }
 .delta { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
 .delta.up { color: var(--failed); } .delta.down { color: var(--done); }
 label.radio { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; }
+
+/* ---------------------------------------------------------------- dark theme
+   Set on <html data-theme="dark"> by a small script in index.html (system setting, or the
+   choice in the account menu). Variables first, then the few places with fixed colours. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1514; --side: #121a18; --surface: #18211f; --sunk: #1d2725; --hover: #232e2b;
+  --ink: #e4ece9; --ink-2: #a9b7b2; --ink-3: #788883; --line: #2b3633; --line-2: #222c29;
+  --accent: #7f9dff; --accent-2: #a2b7ff; --accent-soft: #1e2847;
+  --running: #7f9dff; --done: #4cc98a; --failed: #f0806f; --cached: #ab9fe8; --queued: #e2b44f; --aborted: #9aa19e;
+  --shadow: 0 18px 48px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35);
+}
+[data-theme="dark"] .new-run, [data-theme="dark"] .chip[aria-pressed=true],
+[data-theme="dark"] .chip-check input:checked + span { background: #e4ece9; color: #0f1514; border-color: #e4ece9; }
+[data-theme="dark"] .new-run:hover { background: #ffffff; }
+[data-theme="dark"] .new-run kbd { border-color: rgba(0,0,0,.2); color: rgba(0,0,0,.55); }
+[data-theme="dark"] .primary, [data-theme="dark"] .btn.primary, [data-theme="dark"] .badge.on, [data-theme="dark"] .bubble { color: #0b1020; }
+[data-theme="dark"] button:hover, [data-theme="dark"] .btn:hover { border-color: #3b4845; background: var(--hover); }
+[data-theme="dark"] .primary:hover, [data-theme="dark"] .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+[data-theme="dark"] .btn-danger { border-color: #5a2c27; } [data-theme="dark"] .btn-danger:hover { background: #2b1714; border-color: #7a3a33; }
+[data-theme="dark"] button.accent { border-color: #34457f; }
+[data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: #5f6d69; }
+[data-theme="dark"] .field.has-error input:not([type=checkbox]), [data-theme="dark"] .field.has-error select { background: #2a1714; }
+[data-theme="dark"] .search-btn:hover, [data-theme="dark"] .quick-card:hover, [data-theme="dark"] .pick:hover { border-color: #3b4845; }
+[data-theme="dark"] .seg button:hover { background: rgba(255,255,255,.06); }
+[data-theme="dark"] .switch > span { background: #3b4845; }
+[data-theme="dark"] .avatar { background: #24413a; color: #bfe3d6; }
+[data-theme="dark"] .notice.warn { background: #2c2512; color: #f0d58c; } [data-theme="dark"] .notice.error { background: #321a17; color: #f6b4ab; }
+[data-theme="dark"] .toast, [data-theme="dark"] .tip { background: #2b3734; color: #e4ece9; }
+[data-theme="dark"] .toast.error { background: #7a2a22; }
+[data-theme="dark"] th { background: var(--surface); }
+[data-theme="dark"] tr.clickable:hover td { background: var(--hover); }
+[data-theme="dark"] .failure { border-color: #5a2c27; background: #1f1513; }
+[data-theme="dark"] .dag-wrap { background: radial-gradient(circle, #2c3835 1px, transparent 1.3px) 0 0 / 20px 20px, var(--surface); }
+[data-theme="dark"] .dag-tools, [data-theme="dark"] .dag-legend { background: rgba(24,33,31,.92); }
+[data-theme="dark"] .dag-edge { stroke: #4b5955; }
+[data-theme="dark"] .dag-node.st-failed rect.body { fill: #2b1916; }
+[data-theme="dark"] .check-badge.ok { background: #16301f; } [data-theme="dark"] .check-badge.bad { background: #351b18; }
+[data-theme="dark"] .sheet td.bad { background: #2f1916; }
+[data-theme="dark"] .action-bar { background: rgba(15,21,20,.94); }
+[data-theme="dark"] .tabbar { background: rgba(18,26,24,.96); }
+[data-theme="dark"] .auto.paused, [data-theme="dark"] .add-person { background: var(--sunk); }
+[data-theme="dark"] .auto-icon.schedule { background: #1e2847; } [data-theme="dark"] .auto-icon.trigger { background: #16301f; }

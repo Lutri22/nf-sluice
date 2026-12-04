@@ -25,7 +25,7 @@ def provider(server: str, platform: str = "", user: str = "") -> dict:
     server = (server or "https://github.com").strip().rstrip("/")
     parts = urlsplit(server)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ScmConfigError(f"SLUICE_GIT_SERVER must be a URL such as https://gitlab.acme.org, not {server!r}")
+        raise ScmConfigError(f"SLUICE_GIT_SERVER must be a URL such as https://gitlab.example.org, not {server!r}")
     platform = (platform or "").strip().lower()
     if not platform:
         host = parts.hostname

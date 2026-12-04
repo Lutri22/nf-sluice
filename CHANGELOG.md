@@ -33,11 +33,14 @@ The first public release.
 - **Budget limits** per run and per calendar month, set by admins: warn, or stop runs and hold launches. Scheduled and triggered runs that are held show why.
 - **Spot VMs**: tasks whose spot VM is reclaimed are retried (`google.batch.maxSpotAttempts`, default 3 here; Nextflow's own default is 0). A run that still fails that way is resumed once on standard VMs, and any run can be resumed on standard VMs by hand.
 - The demo's simulated runs now write an nf-core-style results folder.
+- **Dark mode**, following the system setting by default; switch between system, light and dark in the account menu.
 - **Single sign-on with OpenID Connect** (`SLUICE_AUTH=oidc`): Keycloak, Microsoft Entra ID, Okta, Google and other providers, with PKCE, signed HTTP-only sessions and optional group-based roles.
 
 ### Fixed
 
 - Values in a `.env` file that end in a quote of their own (such as Nextflow config `cacheDir = '/data'`) lost that quote.
+
+- **Nextflow 26.10 compatibility.** Nextflow 26.10 removed the `-with-weblog` option that nf-sluice used for live events, so every run failed at once. nf-sluice now turns on the `nf-weblog` plugin in the run's config instead, which works from Nextflow 25.10 on, and CI tests both 25.10 and 26.10. The pipeline's own plugins are kept.
 
 These were found by the new integration tests with real Nextflow:
 - Pipelines in a local folder failed straight away when a release was chosen, because Nextflow refuses `-r` for local scripts. The head job now checks out the chosen release and runs that.
@@ -59,5 +62,7 @@ These were found by the new integration tests with real Nextflow:
 - Cross-origin writes are refused in every mode (protection against CSRF).
 - IAP mode now needs `SLUICE_IAP_AUDIENCE` and checks every token against it. `deploy/gcp/deploy.sh` sets it for you.
 - Pipeline-written HTML reports are served in a sandbox.
+- The web interface loads nothing from other sites: its fonts are bundled (SIL Open Font License), so browsers no longer contact Google Fonts, and the UI looks right on offline clusters.
+- Examples in the docs use reserved `example.com` domains, so copying one unchanged can't send a token or grant access to a real outside domain.
 
 [0.1.0]: https://github.com/Lutri22/nf-sluice/releases/tag/v0.1.0

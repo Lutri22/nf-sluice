@@ -46,3 +46,12 @@ def test_missing_nextflow_is_reported_at_once(tmp_path):
     assert r.returncode == 1
     exits = [b for m, p, b in calls if p.endswith("/exit")]
     assert exits and "no-such-nextflow" in exits[-1]["error"], calls
+
+
+def test_events_use_the_weblog_plugin_not_the_removed_flag():
+    """Nextflow 26.10 removed -with-weblog; the nf-weblog plugin, set in config, works from 25.10 on."""
+    from nf_sluice import headjob
+    cfg = headjob.weblog_config("http://127.0.0.1:4321/")
+    assert "plugins { id 'nf-weblog' }" in cfg
+    assert "weblog { enabled = true; url = 'http://127.0.0.1:4321/' }" in cfg
+    assert "-with-weblog" not in Path(headjob.__file__).read_text().split("def main")[1]

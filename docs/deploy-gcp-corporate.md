@@ -28,14 +28,14 @@ Each run then starts one small **head job** on Google Batch, a standard VM that 
 Pick the names that fit your conventions. The commands below use these variables:
 
 ```bash
-export PROJECT=acme-genomics-prod
+export PROJECT=example-genomics-prod
 export REGION=europe-west2
 export NUM=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
 export NAME=nf-sluice                                  # prefix for everything below
-export BUCKET=acme-genomics-nextflow                   # existing bucket for nf-sluice's files
+export BUCKET=example-genomics-nextflow                   # existing bucket for nf-sluice's files
 export W=gs://$BUCKET/$NAME                            # nf-sluice's folder in it
-export DATA_BUCKETS="acme-sequencer-output acme-reference"
-export RESULTS_BUCKETS="acme-pipeline-results"
+export DATA_BUCKETS="example-sequencer-output example-reference"
+export RESULTS_BUCKETS="example-pipeline-results"
 export NETWORK=projects/$PROJECT/global/networks/hpc-vpc
 export SUBNET=projects/$PROJECT/regions/$REGION/subnetworks/hpc-batch
 export AR=$REGION-docker.pkg.dev/$PROJECT/$NAME        # Artifact Registry repository
@@ -225,31 +225,31 @@ Put the shared settings in a file, `nf-sluice.env.yaml`. YAML avoids gcloud's co
 
 ```yaml
 SLUICE_MODE: "cloud"
-SLUICE_GCP_PROJECT: "acme-genomics-prod"
+SLUICE_GCP_PROJECT: "example-genomics-prod"
 SLUICE_GCP_REGION: "europe-west2"
 SLUICE_FIRESTORE_DB: "nf-sluice"
-SLUICE_WORK_DIR: "gs://acme-genomics-nextflow/nf-sluice/work"
-SLUICE_CACHE_URI: "gs://acme-genomics-nextflow/nf-sluice/cache"
-SLUICE_RUNS_URI: "gs://acme-genomics-nextflow/nf-sluice/runs"
-SLUICE_STAGING_URI: "gs://acme-genomics-nextflow/nf-sluice"
-SLUICE_STORAGE_ROOTS: "gs://acme-genomics-nextflow/nf-sluice/,gs://acme-sequencer-output/,gs://acme-reference/,gs://acme-pipeline-results/"
+SLUICE_WORK_DIR: "gs://example-genomics-nextflow/nf-sluice/work"
+SLUICE_CACHE_URI: "gs://example-genomics-nextflow/nf-sluice/cache"
+SLUICE_RUNS_URI: "gs://example-genomics-nextflow/nf-sluice/runs"
+SLUICE_STAGING_URI: "gs://example-genomics-nextflow/nf-sluice"
+SLUICE_STORAGE_ROOTS: "gs://example-genomics-nextflow/nf-sluice/,gs://example-sequencer-output/,gs://example-reference/,gs://example-pipeline-results/"
 SLUICE_INGEST_URL: "https://nf-sluice-ingest-123456789012.europe-west2.run.app"
 SLUICE_PUBLIC_URL: "https://nf-sluice-123456789012.europe-west2.run.app"
-SLUICE_HEAD_IMAGE: "europe-west2-docker.pkg.dev/acme-genomics-prod/nf-sluice/head:0.1.0"
-SLUICE_HEAD_SERVICE_ACCOUNT: "nf-sluice-head@acme-genomics-prod.iam.gserviceaccount.com"
-SLUICE_BATCH_SERVICE_ACCOUNT: "nf-sluice-head@acme-genomics-prod.iam.gserviceaccount.com"
+SLUICE_HEAD_IMAGE: "europe-west2-docker.pkg.dev/example-genomics-prod/nf-sluice/head:0.1.0"
+SLUICE_HEAD_SERVICE_ACCOUNT: "nf-sluice-head@example-genomics-prod.iam.gserviceaccount.com"
+SLUICE_BATCH_SERVICE_ACCOUNT: "nf-sluice-head@example-genomics-prod.iam.gserviceaccount.com"
 SLUICE_NXF_VER: "25.10.0"
 # private pipeline repositories: one entry per token (see below)
 SLUICE_GIT_CREDENTIALS: >-
-  [{"name": "rnaseq",   "prefix": "https://gitlab.acme.com/genomics/rnaseq", "secret": "nf-sluice-git-rnaseq"},
-   {"name": "genomics", "prefix": "https://gitlab.acme.com/genomics/",       "secret": "nf-sluice-git-genomics"}]
+  [{"name": "rnaseq",   "prefix": "https://gitlab.example.com/genomics/rnaseq", "secret": "nf-sluice-git-rnaseq"},
+   {"name": "genomics", "prefix": "https://gitlab.example.com/genomics/",       "secret": "nf-sluice-git-genomics"}]
 # network
-SLUICE_BATCH_NETWORK: "projects/acme-genomics-prod/global/networks/hpc-vpc"
-SLUICE_BATCH_SUBNETWORK: "projects/acme-genomics-prod/regions/europe-west2/subnetworks/hpc-batch"
+SLUICE_BATCH_NETWORK: "projects/example-genomics-prod/global/networks/hpc-vpc"
+SLUICE_BATCH_SUBNETWORK: "projects/example-genomics-prod/regions/europe-west2/subnetworks/hpc-batch"
 SLUICE_BATCH_PRIVATE_IP: "true"
 # people
-SLUICE_ADMINS: "alice@acme.com,bob@acme.com"
-SLUICE_ALLOWED_DOMAINS: "acme.com"           # optional: refuse sign-ins from other domains
+SLUICE_ADMINS: "alice@example.com,bob@example.com"
+SLUICE_ALLOWED_DOMAINS: "example.com"           # optional: refuse sign-ins from other domains
 SLUICE_DEFAULT_ROLE: "viewer"
 ```
 
@@ -271,7 +271,7 @@ The IAP audience must be exactly `/projects/PROJECT_NUMBER/locations/REGION/serv
 
 | Field | Meaning |
 |---|---|
-| `prefix` | Repository, group or server URL the token is for, e.g. `https://gitlab.acme.com/genomics/rnaseq` (required) |
+| `prefix` | Repository, group or server URL the token is for, e.g. `https://gitlab.example.com/genomics/rnaseq` (required) |
 | `secret` | Secret Manager secret holding the token (required in cloud mode) |
 | `name` | Label shown in the Pipelines list and in errors (defaults to the prefix) |
 | `platform` | `gitlab`, `github`, `bitbucket`, `bitbucketserver`, `gitea` or `azurerepos`; guessed when the host name contains gitlab, github or bitbucket |
@@ -315,7 +315,7 @@ gcloud run services add-iam-policy-binding $NAME --region=$REGION \
 IAP decides who reaches the app at all; nf-sluice's roles decide what they can do:
 
 ```bash
-gcloud beta iap web add-iam-policy-binding --member=group:genomics@acme.com \
+gcloud beta iap web add-iam-policy-binding --member=group:genomics@example.com \
   --role=roles/iap.httpsResourceAccessor --region=$REGION --resource-type=cloud-run --service=$NAME
 ```
 
@@ -340,7 +340,7 @@ gcloud scheduler jobs create http $NAME-tick --location=$REGION --schedule="* * 
 Do this for each bucket where new data should start runs automatically:
 ```bash
 role $(gcloud storage service-agent --project=$PROJECT) roles/pubsub.publisher
-b=acme-sequencer-output
+b=example-sequencer-output
 gcloud eventarc triggers create $NAME-gcs-$b \
   --location=$(gcloud storage buckets describe gs://$b --format='value(location)' | tr A-Z a-z) \
   --destination-run-service=$NAME-ingest --destination-run-region=$REGION \
@@ -354,7 +354,7 @@ The triggers only deliver events. What happens with them (which folder, which pi
 ## 13. Check that it works
 
 1. Open `$UI_URL` and sign in. You should see the runs page as an admin.
-2. **Pipelines → Add pipeline** with a private repository URL, e.g. `https://gitlab.acme.com/genomics/rnaseq-internal`. Its releases should appear in the version picker, and its launch form should build from its schema.
+2. **Pipelines → Add pipeline** with a private repository URL, e.g. `https://gitlab.example.com/genomics/rnaseq-internal`. Its releases should appear in the version picker, and its launch form should build from its schema.
 3. Launch a small test run. Within a few minutes the head job should appear in **Batch** and the graph should start filling in.
 4. Try `nf-core/demo` too, to confirm public GitHub pipelines still work.
 

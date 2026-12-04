@@ -15,9 +15,9 @@ from nf_sluice.store import SqliteStore
 
 TOKEN = "glpat-SECRET'tok\\en"
 CREDS = [
-    {"name": "rnaseq", "prefix": "https://gitlab.acme.org/genomics/rnaseq", "secret": "git-rnaseq"},
-    {"name": "genomics", "prefix": "https://gitlab.acme.org/genomics/", "secret": "git-genomics"},
-    {"name": "chip", "prefix": "https://github.com/acme-bio/chipseq", "secret": "git-chip"},
+    {"name": "rnaseq", "prefix": "https://gitlab.example.org/genomics/rnaseq", "secret": "git-rnaseq"},
+    {"name": "genomics", "prefix": "https://gitlab.example.org/genomics/", "secret": "git-genomics"},
+    {"name": "chip", "prefix": "https://github.com/example-bio/chipseq", "secret": "git-chip"},
 ]
 TOKENS = {"projects/p1/secrets/git-rnaseq/versions/latest": "glpat-RNASEQ-SECRET",
           "projects/p1/secrets/git-genomics/versions/latest": "glpat-GROUP-SECRET",
@@ -41,15 +41,15 @@ def registry(entries=CREDS, cloud=True):
 
 # -- matching ------------------------------------------------------------------------------
 @pytest.mark.parametrize("url,expected", [
-    ("https://gitlab.acme.org/genomics/rnaseq", "rnaseq"),
-    ("https://gitlab.acme.org/genomics/rnaseq.git", "rnaseq"),
-    ("https://GITLAB.acme.org/genomics/rnaseq/", "rnaseq"),
-    ("https://gitlab.acme.org/genomics/rnaseq-dev", "genomics"),   # whole path segments only
-    ("https://gitlab.acme.org/genomics/sub/variant-calling", "genomics"),
-    ("https://gitlab.acme.org/other/x", None),
-    ("https://github.com/acme-bio/chipseq", "chip"),
+    ("https://gitlab.example.org/genomics/rnaseq", "rnaseq"),
+    ("https://gitlab.example.org/genomics/rnaseq.git", "rnaseq"),
+    ("https://GITLAB.example.org/genomics/rnaseq/", "rnaseq"),
+    ("https://gitlab.example.org/genomics/rnaseq-dev", "genomics"),   # whole path segments only
+    ("https://gitlab.example.org/genomics/sub/variant-calling", "genomics"),
+    ("https://gitlab.example.org/other/x", None),
+    ("https://github.com/example-bio/chipseq", "chip"),
     ("https://github.com/nf-core/rnaseq", None),                    # public: no token at all
-    ("https://gitlab.acme.org.evil.example/genomics/rnaseq", None),
+    ("https://gitlab.example.org.evil.example/genomics/rnaseq", None),
 ])
 def test_each_repository_gets_the_most_specific_credential(url, expected):
     reg, _ = registry()
@@ -59,7 +59,7 @@ def test_each_repository_gets_the_most_specific_credential(url, expected):
 
 def test_git_sends_a_token_only_to_its_own_repository(tmp_path):
     reg, fetched = registry()
-    env = reg.git_env("https://gitlab.acme.org/genomics/rnaseq")
+    env = reg.git_env("https://gitlab.example.org/genomics/rnaseq")
     assert fetched == ["projects/p1/secrets/git-rnaseq/versions/latest"]
 
     def header_for(url):
@@ -71,25 +71,25 @@ def test_git_sends_a_token_only_to_its_own_repository(tmp_path):
                            capture_output=True, text=True)
         return r.stdout.strip()
 
-    assert header_for("https://gitlab.acme.org/genomics/rnaseq/info/refs").startswith("Authorization: Basic ")
-    assert header_for("https://gitlab.acme.org/genomics/rnaseq.git/info/refs").startswith("Authorization: Basic ")
-    for other in ("https://gitlab.acme.org/genomics/rnaseq-dev/info/refs",
-                  "https://gitlab.acme.org/genomics/other/info/refs",
+    assert header_for("https://gitlab.example.org/genomics/rnaseq/info/refs").startswith("Authorization: Basic ")
+    assert header_for("https://gitlab.example.org/genomics/rnaseq.git/info/refs").startswith("Authorization: Basic ")
+    for other in ("https://gitlab.example.org/genomics/rnaseq-dev/info/refs",
+                  "https://gitlab.example.org/genomics/other/info/refs",
                   "https://github.com/nf-core/rnaseq/info/refs"):
         assert header_for(other) == "", other
     assert reg.git_env("https://github.com/nf-core/rnaseq") == {}
-    reg.git_env("https://gitlab.acme.org/genomics/rnaseq")
+    reg.git_env("https://gitlab.example.org/genomics/rnaseq")
     assert len(fetched) == 1  # cached, not re-read from Secret Manager each time
 
 
 # -- configuration ---------------------------------------------------------------------------
 @pytest.mark.parametrize("entries,cloud,match", [
-    ([{"prefix": "https://git.acme.org/x", "secret": "s"}], True, "SLUICE_GIT_PLATFORM"),
-    ([{"prefix": "gitlab.acme.org/x", "secret": "s"}], True, "must be a URL"),
-    ([{"prefix": "https://gitlab.acme.org/x"}], True, "needs a secret"),
-    ([{"prefix": "https://gitlab.acme.org/x", "token_env": "T"}], True, "Secret Manager"),
-    ([{"prefix": "https://gitlab.acme.org/x", "token": "glpat-123"}], False, "unknown field"),
-    ([{"prefix": "https://gitlab.acme.org/x", "secret": "a"}, {"prefix": "https://gitlab.acme.org/x/", "secret": "b"}],
+    ([{"prefix": "https://git.example.org/x", "secret": "s"}], True, "SLUICE_GIT_PLATFORM"),
+    ([{"prefix": "gitlab.example.org/x", "secret": "s"}], True, "must be a URL"),
+    ([{"prefix": "https://gitlab.example.org/x"}], True, "needs a secret"),
+    ([{"prefix": "https://gitlab.example.org/x", "token_env": "T"}], True, "Secret Manager"),
+    ([{"prefix": "https://gitlab.example.org/x", "token": "glpat-123"}], False, "unknown field"),
+    ([{"prefix": "https://gitlab.example.org/x", "secret": "a"}, {"prefix": "https://gitlab.example.org/x/", "secret": "b"}],
      True, "Two Git credentials"),
 ])
 def test_bad_credential_settings_are_refused(entries, cloud, match):
@@ -98,16 +98,16 @@ def test_bad_credential_settings_are_refused(entries, cloud, match):
 
 
 def test_single_server_settings_still_work(monkeypatch):
-    creds = parse("", legacy={"server": "https://gitlab.acme.org", "secret": "git-token"}, cloud=True)
-    assert [(c.name, c.prefix, c.platform) for c in creds] == [("default", "https://gitlab.acme.org", "gitlab")]
+    creds = parse("", legacy={"server": "https://gitlab.example.org", "secret": "git-token"}, cloud=True)
+    assert [(c.name, c.prefix, c.platform) for c in creds] == [("default", "https://gitlab.example.org", "gitlab")]
 
 
 def test_provider_and_scm_file():
     assert provider("") == {"server": "https://github.com", "platform": "github", "user": "x-access-token", "name": "github"}
     with pytest.raises(ScmConfigError, match="SLUICE_GIT_USER"):
         provider("https://dev.azure.com", "azurerepos")
-    gl = nextflow_scm_file(provider("https://gitlab.acme.org"), TOKEN)
-    assert "server = 'https://gitlab.acme.org'" in gl and "platform = 'gitlab'" in gl
+    gl = nextflow_scm_file(provider("https://gitlab.example.org"), TOKEN)
+    assert "server = 'https://gitlab.example.org'" in gl and "platform = 'gitlab'" in gl
     escaped = "'glpat-SECRET\\'tok\\\\en'"  # quotes and backslashes can't break out of the Groovy string
     assert f"password = {escaped}" in gl and f"token = {escaped}" in gl
 
@@ -122,18 +122,18 @@ def _local(tmp_path, monkeypatch, **env):
 
 def test_bad_credentials_stop_start_up(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="needs a secret"):
-        _local(tmp_path, monkeypatch, SLUICE_GIT_CREDENTIALS='[{"prefix": "https://gitlab.acme.org/x"}]')
+        _local(tmp_path, monkeypatch, SLUICE_GIT_CREDENTIALS='[{"prefix": "https://gitlab.example.org/x"}]')
 
 
 def test_tokens_never_reach_the_browser_the_bundle_or_other_runs(tmp_path, monkeypatch):
-    creds = [{"name": "rnaseq", "prefix": "https://gitlab.acme.org/genomics/rnaseq", "token_env": "TOK_RNASEQ"},
-             {"name": "chip", "prefix": "https://gitlab.acme.org/genomics/chip", "token_env": "TOK_CHIP"}]
+    creds = [{"name": "rnaseq", "prefix": "https://gitlab.example.org/genomics/rnaseq", "token_env": "TOK_RNASEQ"},
+             {"name": "chip", "prefix": "https://gitlab.example.org/genomics/chip", "token_env": "TOK_CHIP"}]
     ctx = _local(tmp_path, monkeypatch, SLUICE_GIT_CREDENTIALS=json.dumps(creds),
                  TOK_RNASEQ="glpat-RNASEQ-SECRET", TOK_CHIP="glpat-CHIP-SECRET")
     assert "SECRET" not in repr(ctx.settings) + repr(ctx.credentials)
 
     client = TestClient(create_app(ctx, heartbeat=False), base_url="http://127.0.0.1:8080")
-    ctx.store.set("pipelines", "p", {"name": "rnaseq", "repo": "https://gitlab.acme.org/genomics/rnaseq"})
+    ctx.store.set("pipelines", "p", {"name": "rnaseq", "repo": "https://gitlab.example.org/genomics/rnaseq"})
     for path in ("/api/me", "/api/pipelines"):
         assert "SECRET" not in client.get(path).text
     assert client.get("/api/pipelines").json()[0]["credential"] == "rnaseq"
@@ -169,6 +169,6 @@ def test_head_job_scrubs_the_token_from_what_it_uploads(tmp_path, monkeypatch):
 def test_urls_with_credentials_are_refused(tmp_path, monkeypatch):
     ctx = _local(tmp_path, monkeypatch)
     client = TestClient(create_app(ctx, heartbeat=False), base_url="http://127.0.0.1:8080")
-    r = client.post("/api/pipelines", json={"repo": "https://oauth2:glpat-SECRET@gitlab.acme.org/genomics/x"})
+    r = client.post("/api/pipelines", json={"repo": "https://oauth2:glpat-SECRET@gitlab.example.org/genomics/x"})
     assert r.status_code == 400 and "token" in r.json()["message"]
     assert ctx.store.query("pipelines") == [] and "SECRET" not in json.dumps(ctx.store.query("audit"))

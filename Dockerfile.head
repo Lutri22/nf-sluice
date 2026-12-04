@@ -6,7 +6,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 git cur
 ENV NXF_VER=${NXF_VER} NXF_HOME=/opt/nxf-home NXF_ANSI_LOG=false
 RUN curl -fsSL https://get.nextflow.io | bash && mv nextflow /usr/local/bin/nextflow \
     && chmod 755 /usr/local/bin/nextflow && nextflow -version
+# Nextflow is Apache-2.0: ship its licence with it
+RUN mkdir -p /usr/share/doc/nextflow && curl -fsSL -o /usr/share/doc/nextflow/COPYING \
+    https://raw.githubusercontent.com/nextflow-io/nextflow/v${NXF_VER}/COPYING
 # pre-fetch the Google plugin so each run starts faster (optional)
-RUN nextflow plugin install nf-google || echo "plugin prefetch skipped"
+RUN nextflow plugin install nf-google,nf-weblog || echo "plugin prefetch skipped"
 COPY nf_sluice/headjob.py nf_sluice/scm.py /opt/nf-sluice/
 ENTRYPOINT ["python3", "/opt/nf-sluice/headjob.py"]

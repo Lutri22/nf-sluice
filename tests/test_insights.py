@@ -25,7 +25,7 @@ def app(tmp_path, monkeypatch):
 
 
 def _run(ctx, **params):
-    return ctx.engine.create_run(ctx.store.get("pipelines", "p"), params=params, user="a@lab.org")
+    return ctx.engine.create_run(ctx.store.get("pipelines", "p"), params=params, user="a@example.org")
 
 
 # -- results ---------------------------------------------------------------------------------

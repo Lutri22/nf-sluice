@@ -41,6 +41,22 @@ jobs:
         run: |
           pip install -r requirements-dev.txt build
           python -m pytest -q tests
+      - name: Absolute links in the README for PyPI
+        # PyPI can't resolve paths inside the repository, so point images and links at this tag on GitHub
+        run: |
+          python - <<'EOF'
+          import os, re
+          repo, tag = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"]
+          raw, blob = f"https://raw.githubusercontent.com/{repo}/{tag}/", f"https://github.com/{repo}/blob/{tag}/"
+          rel = r"(?!https?:|#|mailto:)"
+          s = open("README.md").read()
+          s = re.sub(rf'(src|srcset)="{rel}([^"]+)"', lambda m: f'{m[1]}="{raw}{m[2]}"', s)
+          s = re.sub(rf'href="{rel}([^"]+)"', lambda m: f'href="{blob}{m[1]}"', s)
+          s = re.sub(rf"(!?)(\[[^\]]*\])\({rel}([^)\s]+)\)", lambda m: f"{m[1]}{m[2]}({raw if m[1] else blob}{m[3]})", s)
+          open("README.md", "w").write(s)
+          left = re.findall(rf'(?:src|srcset|href)="{rel}|\]\({rel}', s)
+          assert not left, left
+          EOF
       - name: Build the package
         run: python -m build
       - uses: actions/upload-artifact@v4

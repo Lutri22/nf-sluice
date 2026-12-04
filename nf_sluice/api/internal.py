@@ -76,7 +76,7 @@ async def head_exit(rid: str, token: str, request: Request, _=Depends(internal_o
 
 @router.post("/weblog/{rid}/{token}")
 async def plain_weblog(rid: str, token: str, request: Request, _=Depends(internal_only)):
-    """Raw Nextflow -with-weblog target, for runs started by hand on the CLI."""
+    """Weblog target (nf-weblog plugin) for runs started by hand on the CLI."""
     run = _run(request, rid, token)
     event = await request.json()
     await asyncio.to_thread(C(request).engine.on_events, run, [event])

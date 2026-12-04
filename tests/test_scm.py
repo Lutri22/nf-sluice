@@ -138,7 +138,7 @@ def test_tokens_never_reach_the_browser_the_bundle_or_other_runs(tmp_path, monke
         assert "SECRET" not in client.get(path).text
     assert client.get("/api/pipelines").json()[0]["credential"] == "rnaseq"
 
-    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={}, user="a@lab.org")
+    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={}, user="a@example.org")
     bundle = ctx.engine.bundle(ctx.store.get("runs", run["id"]))
     assert bundle["scm"]["credential"] == "rnaseq" and "SECRET" not in json.dumps(bundle)
 

@@ -62,7 +62,7 @@ def test_batch_head_job_request(cloud):
     fake = FakeSession()
     ctx.executor._session = fake
     ctx.store.set("pipelines", "p", {"name": "rnaseq", "repo": "nf-core/rnaseq", "default_revision": "3.14.0"})
-    run = ctx.engine.create_run({**ctx.store.get("pipelines", "p")}, params={"input": "gs://seq/s.csv"}, user="a@lab.org")
+    run = ctx.engine.create_run({**ctx.store.get("pipelines", "p")}, params={"input": "gs://seq/s.csv"}, user="a@example.org")
     assert ctx.engine.dispatch() == [run["id"]]
     url, params, body = fake.calls[0]
     assert url.endswith("/projects/p1/locations/europe-west4/jobs") and params["job_id"] == f"sluice-{run['id']}"
@@ -91,7 +91,7 @@ def test_private_ip_and_private_git_server(cloud, monkeypatch):
     fake = FakeSession()
     ctx.executor._session = fake
     ctx.store.set("pipelines", "p", {"name": "x", "repo": "https://gitlab.example.org/team/x.git"})
-    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={"input": "gs://seq/s.csv"}, user="a@lab.org")
+    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={"input": "gs://seq/s.csv"}, user="a@example.org")
     ctx.engine.dispatch()
     _, _, body = fake.calls[0]
     nic = body["allocationPolicy"]["network"]["networkInterfaces"][0]

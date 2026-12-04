@@ -2,7 +2,7 @@
 """A stand-in for the `nextflow` binary, for demos and tests without Java/GCP.
 
 It understands just enough of the CLI that nf-sluice's head job uses
-(pull, run -preview -with-dag, run -with-weblog ...) and simulates an
+(pull, run -preview -with-dag, run with the weblog URL in its config ...) and simulates an
 RNA-seq-like pipeline, posting realistic weblog events. Set FAKE_NF_SPEED to
 speed it up (default 1.0 ≈ 30 s per run) and pass --fail_at PROCESS via params
 to simulate a failure.

@@ -1,5 +1,5 @@
 // Resource right-sizing table (requested vs used) with suggested config.
-import { api, html, $, ic, bytes, money, copy, toast, confirmDialog } from "../ui.js";
+import { api, html, $, ic, bytes, money, copy, toast, confirmDialog, features } from "../ui.js";
 
 const VERDICT = {
   "at-risk": ["risk", "Close to its memory limit"],
@@ -25,7 +25,10 @@ export function renderTuning(el, t, { pipelineId, onApplied, scopeText } = {}) {
   el.innerHTML = String(html`
     <div class="tune-summary">
       <div>
-        <h3>${picks.length ? (t.saving > 0 ? html`Could save about <b>${money(t.saving / Math.max(1, t.runs))}</b> (${t.saving_pct}%) per ${t.runs > 1 ? "run on average" : "run"}` : "Some processes need more memory") : "Resources look about right"}</h3>
+        <h3>${picks.length ? (t.saving > 0 ? (features.costs
+          ? html`Could save about <b>${money(t.saving / Math.max(1, t.runs))}</b> (${t.saving_pct}%) per ${t.runs > 1 ? "run on average" : "run"}`
+          : html`Could reserve about <b>${t.saving_pct}%</b> less CPU and memory per ${t.runs > 1 ? "run on average" : "run"}`)
+          : "Some processes need more memory") : "Resources look about right"}</h3>
         <p class="muted small">${scopeText || ""} Based on CPU use (95th percentile) and peak memory of every finished task, with 25% memory headroom.</p>
       </div>
     </div>
@@ -42,7 +45,7 @@ export function renderTuning(el, t, { pipelineId, onApplied, scopeText } = {}) {
           <td>${meter(r.used.mem_peak, r.requested.memory, bytes)}</td>
           <td>${s ? html`<span class="suggest">${s.cpus !== r.requested.cpus ? html`${s.cpus} CPU${s.cpus > 1 ? "s" : ""}` : ""}${s.cpus !== r.requested.cpus && s.memory !== r.requested.memory ? ", " : ""}${s.memory !== r.requested.memory ? bytes(s.memory) : ""}</span>` : html`<span class="faint">${r.notes[0] && r.verdict !== "ok" ? r.notes[0] : "Keep"}</span>`}
 </td>
-          <td class="num nowrap">${r.verdict === "oversized" ? money(r.saving / runs) : r.verdict === "at-risk" ? html`<span class="faint">safer</span>` : ""}</td></tr>
+          <td class="num nowrap">${r.verdict === "oversized" ? (features.costs ? money(r.saving / runs) : html`<span class="faint">less</span>`) : r.verdict === "at-risk" ? html`<span class="faint">safer</span>` : ""}</td></tr>
           ${r.notes.length && s ? html`<tr class="note-row"><td colspan="6">${ic("info", { size: 14 })} ${r.notes.join(" ")}</td></tr>` : ""}`;
       })}</tbody></table></div>
     ${t.config ? html`<div class="snippet">

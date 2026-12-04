@@ -27,7 +27,12 @@ The first public release.
 - Batch VMs without public IPs (`SLUICE_BATCH_PRIVATE_IP`), and a separate Firestore database (`SLUICE_FIRESTORE_DB`).
 - A step-by-step guide for setting nf-sluice up by hand in an existing or corporate project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
 
+- **HPC clusters:** SLURM, LSF, SGE, PBS and the other schedulers Nextflow supports (`SLUICE_EXECUTOR`), with queue, account options and queue size. Dollar estimates are off there by default; the run view shows CPU hours and right-sizing still works. See [docs/deploy-hpc.md](docs/deploy-hpc.md).
+- **Single sign-on with OpenID Connect** (`SLUICE_AUTH=oidc`): Keycloak, Microsoft Entra ID, Okta, Google and other providers, with PKCE, signed HTTP-only sessions and optional group-based roles.
+
 ### Fixed
+
+- Values in a `.env` file that end in a quote of their own (such as Nextflow config `cacheDir = '/data'`) lost that quote.
 
 These were found by the new integration tests with real Nextflow:
 - Pipelines in a local folder failed straight away when a release was chosen, because Nextflow refuses `-r` for local scripts. The head job now checks out the chosen release and runs that.

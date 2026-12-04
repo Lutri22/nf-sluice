@@ -77,7 +77,7 @@ async function composer(root, pid, q) {
           <div class="field"><div class="f-head"><label for="labels">Labels</label></div><input id="labels" value="${(seed.labels || []).join(", ")}" placeholder="project-x, urgent"><p class="hint">Make runs easy to find later.</p></div>
           <div class="field"><div class="f-head"><label for="xcfg">Extra Nextflow config</label><code class="f-flag">-c</code></div>
             <textarea id="xcfg" placeholder="process { withName: 'STAR_ALIGN' { cpus = 16 } }">${seed.extra_config || ""}</textarea>
-            <p class="hint">Added after nf-sluice's Google Batch settings and the pipeline's saved config.</p></div>
+            <p class="hint">Added after nf-sluice's executor settings and the pipeline's saved config.</p></div>
           ${cfg.email_notify ? html`<label class="switch"><input type="checkbox" id="notify-me" checked><span></span>Email me when it finishes</label>` : ""}
         </section>
         <section class="form-section when-section" id="sec-_when" data-group="_when"></section>
@@ -89,7 +89,8 @@ async function composer(root, pid, q) {
         <button type="button" data-mode="schedule">${ic("calendar", { size: 15 })} Schedule</button>
         <button type="button" data-mode="trigger">${ic("cloud", { size: 15 })} On new data</button>
       </div>
-      <span class="ab-summary muted small">${cfg.executor === "google-batch" ? `Google Batch, ${cfg.region}${cfg.spot ? ", spot VMs" : ""}` : `Executor: ${cfg.executor}`}</span>
+      <span class="ab-summary muted small">${cfg.executor === "google-batch" ? `Google Batch, ${cfg.region}${cfg.spot ? ", spot VMs" : ""}`
+        : cfg.hpc ? `${cfg.executor.toUpperCase()}${cfg.queue ? `, queue ${cfg.queue}` : ""}` : `Executor: ${cfg.executor}`}</span>
       <span class="spacer"></span>
       <button id="b-check">${ic("shield", { size: 16 })} Check</button>
       <button class="primary op-only" id="b-go"></button>

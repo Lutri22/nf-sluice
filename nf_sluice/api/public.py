@@ -59,6 +59,8 @@ def me(request: Request, user: User = Depends(viewer)):
         "email": user.email, "role": user.role,
         "config": {
             "mode": s.mode, "executor": s.executor, "project": s.gcp_project, "region": s.gcp_region,
+            "auth": s.auth, "costs": s.costs, "hpc": s.is_hpc,
+            "queue": s.hpc_queue if s.is_hpc else "",
             "work_dir": s.work_dir, "spot": s.spot, "storage_roots": s.storage_roots,
             "staging_uri": s.staging_uri, "billing": bool(s.billing_table),
             "max_concurrent_runs": s.max_concurrent_runs,

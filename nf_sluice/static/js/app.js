@@ -1,5 +1,5 @@
 // App shell: navigation, routing, command palette and keyboard shortcuts.
-import { api, esc, $, $$, icon, initials, menu, toast } from "./ui.js";
+import { api, esc, $, $$, icon, initials, menu, toast, features } from "./ui.js";
 import { openPalette } from "./palette.js";
 import * as runs from "./views/runs.js";
 import * as composer from "./views/composer.js";
@@ -76,6 +76,7 @@ function shell() {
     { label: me.config.mode === "cloud" ? "Hosted on Cloud Run" : "Running locally", icon: "server", run: () => (location.hash = "#/settings/system") },
     { label: "Keyboard shortcuts", icon: "terminal", run: shortcutsHelp, hint: "?" },
     { label: "API docs", icon: "external", run: () => window.open("/docs", "_blank") },
+    ...(me.config.auth === "oidc" ? [{ label: "Sign out", icon: "left", run: () => (location.href = "/auth/logout") }] : []),
   ]);
   $("#open-palette").onclick = () => openPalette();
   document.body.classList.toggle("is-admin", me.role === "admin");
@@ -111,6 +112,8 @@ function keys(e) {
 async function boot() {
   try {
     session.me = await api("/api/me");
+    features.costs = session.me.config.costs !== false;
+    document.body.classList.toggle("no-costs", !features.costs);
   } catch (err) {
     $("#main").innerHTML = `<div class="page"><div class="notice error">${icon("alert")}<div><b>We couldn't confirm who you are.</b><p>${esc(err.message)}</p></div></div></div>`;
     return;

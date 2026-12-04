@@ -1,5 +1,5 @@
 // Pipelines: list on the left, the selected pipeline (runs, presets, resources, settings) on the right.
-import { api, html, esc, $, $$, ic, glyph, clock, ago, toast, modal, confirmDialog, copy, duration, runDuration, money, originLabel } from "../ui.js";
+import { api, html, esc, $, $$, ic, glyph, clock, ago, toast, modal, confirmDialog, copy, duration, runDuration, money, originLabel, features } from "../ui.js";
 import { renderTuning } from "../components/tuningview.js";
 import { session, refreshPipelines } from "../app.js";
 
@@ -54,9 +54,9 @@ export async function mount(root, { args, params }) {
     el.innerHTML = `<div class="loading"><span class="dots"><i></i><i></i><i></i></span></div>`;
     if (tab === "runs") {
       const runs = await api(`/api/runs?pipeline_id=${p.id}&limit=50`);
-      el.innerHTML = runs.length ? String(html`<div class="table-wrap"><table><thead><tr><th>Run</th><th>Started</th><th class="num">Duration</th><th class="num">Cost</th></tr></thead><tbody>
+      el.innerHTML = runs.length ? String(html`<div class="table-wrap"><table><thead><tr><th>Run</th><th>Started</th><th class="num">Duration</th>${features.costs ? html`<th class="num">Cost</th>` : ""}</tr></thead><tbody>
         ${runs.map((r) => html`<tr class="clickable" data-href="#/runs/${r.id}"><td><span class="with-glyph">${glyph(r.status, { size: 16 })}<span><b class="mono small">${r.run_name}</b><span class="sub">${originLabel(r.origin)}</span></span></span></td>
-          <td class="small">${clock(r.created_at)}</td><td class="num small">${duration(runDuration(r))}</td><td class="num small">${money(r.cost?.estimate)}</td></tr>`)}</tbody></table></div>`)
+          <td class="small">${clock(r.created_at)}</td><td class="num small">${duration(runDuration(r))}</td>${features.costs ? html`<td class="num small">${money(r.cost?.estimate)}</td>` : ""}</tr>`)}</tbody></table></div>`)
         : `<div class="empty-block"><p class="muted">No runs yet.</p></div>`;
       $$("tr[data-href]", el).forEach((tr) => tr.onclick = () => (location.hash = tr.dataset.href));
     } else if (tab === "presets") {

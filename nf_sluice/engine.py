@@ -138,6 +138,12 @@ class Engine:
                 lines.append("google.batch.usePrivateAddress = true")
         elif s.executor:
             lines.append(f"process.executor = {_groovy(s.executor)}")
+            if s.hpc_queue:
+                lines.append(f"process.queue = {_groovy(s.hpc_queue)}")
+            if s.hpc_cluster_options:
+                lines.append(f"process.clusterOptions = {_groovy(s.hpc_cluster_options)}")
+            if s.hpc_queue_size:
+                lines.append(f"executor.queueSize = {int(s.hpc_queue_size)}")
         if s.work_dir:
             lines.append(f"workDir = {_groovy(s.work_dir.rstrip('/'))}")
         labels = {"sluice-run": run["id"], "sluice-pipeline": _label(run["pipeline_name"]),

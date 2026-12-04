@@ -102,9 +102,16 @@ def create_app(ctx: Context | None = None, *, heartbeat: bool | None = None) -> 
         app.include_router(public_router)
         app.include_router(extras_router)
         app.mount("/static", StaticFiles(directory=STATIC), name="static")
+        if s.auth == "oidc":
+            from .oidc import make_router
+            app.include_router(make_router(s))
 
         @app.get("/")
-        def index():
+        def index(request: Request):
+            if s.auth == "oidc":
+                from .oidc import login_redirect, session_from
+                if not session_from(request, s):
+                    return login_redirect(request)
             return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

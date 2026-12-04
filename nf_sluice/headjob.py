@@ -364,6 +364,16 @@ SCM_FILE = WORK / "scm"
 def _run() -> int:
     try:
         return main()
+    except Exception as exc:
+        # e.g. Nextflow can't be started: say why at once, instead of the app only noticing later
+        # that the head job vanished
+        log(f"head job failed: {type(exc).__name__}: {exc}")
+        try:
+            api("/exit", {"exit_code": 1, "error": f"The head job failed before Nextflow could finish: "
+                                                    f"{type(exc).__name__}: {exc}"})
+        except Exception:
+            pass
+        return 1
     finally:  # never leave the Git credentials behind, however the run ends
         try:
             SCM_FILE.unlink(missing_ok=True)

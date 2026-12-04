@@ -37,6 +37,9 @@ These were found by the new integration tests with real Nextflow:
 ### Changed
 
 - CI also runs the app against **real Nextflow** (a pinned version), not just the simulator.
+- nf-sluice is a Python package with an `nf-sluice` command (`nf-sluice demo`, `nf-sluice serve`), so it installs with `pipx install nf-sluice`.
+- Tagged releases publish the package to PyPI, the app and head-job images to GitHub Container Registry, and a GitHub release. `deploy.sh IMAGE_TAG=…` deploys those images without building anything.
+- A head job that can't start Nextflow now says why straight away, instead of the run only failing later as "Head job ended without reporting back".
 
 - `deploy/gcp/deploy.sh` is now safe in projects with other workloads. Everything it creates is named after `NAME`, it uses its own Firestore database and a folder in `BUCKET`, it only sets lifecycle rules on a bucket it creates itself, and it can reuse an existing service account (`HEAD_SA`).
 

@@ -313,6 +313,7 @@ export async function mountRun(root, id, { onChange } = {}) {
         const fresh = await api(`/api/runs/${id}`);
         dag = fresh.dag || dag; data.cost_live = fresh.cost_live; run = { ...run, ...fresh };
         if (needDag) dagView = null;
+        drawHead();  // together with the alert, so a finished run never shows a stale header
         drawAlert();
         onChange && onChange();
       }

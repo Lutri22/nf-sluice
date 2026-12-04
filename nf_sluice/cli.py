@@ -38,6 +38,7 @@ def prepare_demo(base: Path) -> dict[str, str]:
         raise SystemExit("The demo needs git: install it and try again.")
     repo, bucket = base / "repo", base / "bucket" / "run_001"
     bucket.mkdir(parents=True, exist_ok=True)
+    (base / "results").mkdir(exist_ok=True)
     if not (repo / ".git").exists():
         if repo.exists():
             shutil.rmtree(repo)
@@ -55,7 +56,7 @@ def prepare_demo(base: Path) -> dict[str, str]:
     sim.chmod(0o755)
     return {
         "SLUICE_ENV_FILE": os.devnull, "SLUICE_MODE": "local", "SLUICE_AUTH": "none",
-        "SLUICE_DATA_DIR": str(base / "data"), "SLUICE_STORAGE_ROOTS": str(base / "bucket"),
+        "SLUICE_DATA_DIR": str(base / "data"), "SLUICE_STORAGE_ROOTS": f"{base / 'bucket'},{base / 'results'}",
         "SLUICE_NEXTFLOW_BIN": str(sim), "SLUICE_GCP_PROJECT": "demo-project",
         "SLUICE_WORK_DIR": str(base / "work"), "SLUICE_TRIGGER_POLL_SECONDS": "10",
         "FAKE_NF_SPEED": os.environ.get("FAKE_NF_SPEED", "0.6"),
@@ -75,6 +76,7 @@ def cmd_demo(args) -> int:
     Open        http://127.0.0.1:{args.port}
     Pipeline    {base / 'repo'}            (Pipelines -> Add pipeline)
     FASTQs      {base / 'bucket' / 'run_001'}   (New run -> Build from FASTQs)
+    Results     {base / 'results'}/...          (use it as --outdir to browse results in the app)
 
   Press Ctrl+C to stop.
 """, flush=True)

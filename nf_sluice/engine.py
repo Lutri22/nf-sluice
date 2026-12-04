@@ -32,6 +32,10 @@ def _label(value: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "-", (value or "").lower())[:63] or "none"
 
 
+# Google Batch exit codes for a task whose spot VM was reclaimed
+SPOT_RECLAIM_EXIT_CODES = {50001}
+
+
 def failure_message(failure: dict | None, msg: str) -> str:
     """Run error text that names the failing task. Real Nextflow's final message is often just the
     task's last stderr line, which on its own doesn't say what failed."""
@@ -73,7 +77,10 @@ class Engine:
     def create_run(self, pipeline: dict, *, revision: str = "", params: dict | None = None,
                    profile: str = "", extra_config: str = "", user: str = "", origin: str = "manual",
                    resume_of: str | None = None, labels: list[str] | None = None,
-                   notify_emails: list[str] | None = None, preset: str | None = None) -> dict:
+                   notify_emails: list[str] | None = None, preset: str | None = None,
+                   spot: bool | None = None, check_budget: bool = True) -> dict:
+        from . import budget
+        warning = budget.check_launch(self.store, self.s) if check_budget else None  # may raise BudgetExceeded
         run_id = new_id(10)
         now = time.time()
         stamp = dt.datetime.now(dt.timezone.utc)
@@ -106,7 +113,11 @@ class Engine:
             "executor": self.executor.name,
             "runs_uri": f"{self.s.runs_uri}/{run_id}",
             "notify_emails": notify_emails or [], "preset": preset,
+            # spot VMs for tasks: the deployment's setting unless this run says otherwise
+            "spot": (self.s.spot if spot is None else bool(spot)) if self.s.executor == "google-batch" else None,
         }
+        if warning:
+            run["budget"] = {"state": "month", "message": warning, "at": now}
         self.store.set("runs", run_id, run)
         self.store.audit(user, "run.create", run_id, {"pipeline": pipeline["name"], "origin": origin,
                                                        "resume_of": resume_of})
@@ -126,8 +137,12 @@ class Engine:
                 "process.executor = 'google-batch'",
                 f"google.project = {_groovy(s.gcp_project)}",
                 f"google.location = {_groovy(s.gcp_region)}",
-                f"google.batch.spot = {'true' if s.spot else 'false'}",
             ]
+            spot = s.spot if run.get("spot") is None else run["spot"]
+            lines.append(f"google.batch.spot = {'true' if spot else 'false'}")
+            if spot and s.spot_attempts > 0:
+                # retry tasks whose spot VM was reclaimed (Nextflow's default is no retries since 24.10)
+                lines.append(f"google.batch.maxSpotAttempts = {int(s.spot_attempts)}")
             if s.batch_network:
                 lines.append(f"google.batch.network = {_groovy(s.batch_network)}")
             if s.batch_subnet:
@@ -265,6 +280,30 @@ class Engine:
         self.patch_run(run_id, fields)
         if newly_done:
             notify.dispatch_async(self.store, self.s, {**run, **fields, "id": run_id})
+            if final_status == "failed":
+                self._spot_fallback({**run, **fields, "id": run_id})
+
+    def _spot_fallback(self, run: dict) -> None:
+        """A run that failed because spot VMs kept being reclaimed is resumed once on standard
+        VMs: finished tasks come from the cache, only the rest runs (Nextflow has no such setting)."""
+        exit_code = (run.get("failure") or {}).get("exit")
+        if not (self.s.spot_fallback and run.get("spot") and run.get("session_id")
+                and exit_code in SPOT_RECLAIM_EXIT_CODES and run.get("origin") != "spot-fallback"):
+            return
+        from .budget import BudgetExceeded
+        pipeline = self.store.get("pipelines", run["pipeline_id"]) if run.get("pipeline_id") else None
+        if not pipeline:
+            return
+        try:
+            again = self.create_run({**pipeline, "id": run["pipeline_id"]}, revision=run.get("revision", ""),
+                                    params=run.get("params", {}), profile=run.get("profile", ""),
+                                    extra_config=run.get("extra_config", ""), user="nf-sluice",
+                                    origin="spot-fallback", resume_of=run["id"], labels=run.get("labels", []),
+                                    notify_emails=run.get("notify_emails", []), spot=False)
+        except (ValueError, BudgetExceeded) as exc:
+            self.patch_run(run["id"], {"spot_fallback": {"error": str(exc)}})
+            return
+        self.patch_run(run["id"], {"spot_fallback": {"run_id": again["id"]}})
 
     # -- head job callbacks ------------------------------------------------------
     def on_events(self, run: dict, events: list[dict]) -> None:

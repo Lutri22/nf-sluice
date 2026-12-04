@@ -136,6 +136,7 @@ export function originLabel(origin) {
   if (origin === "resume") return "Resumed";
   if (origin === "relaunch") return "Run again";
   if (origin === "cli") return "Command line";
+  if (origin === "spot-fallback") return "Retried on standard VMs";
   const [kind, ...rest] = origin.split(":");
   if (kind === "schedule") return `Schedule: ${rest.join(":")}`;
   if (kind === "trigger") return `New data: ${rest.join(":")}`;

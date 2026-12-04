@@ -99,8 +99,10 @@ def create_app(ctx: Context | None = None, *, heartbeat: bool | None = None) -> 
     if s.role in ("all", "ui"):
         from .api.extras import router as extras_router
         from .api.public import router as public_router
+        from .api.insights import router as insights_router
         app.include_router(public_router)
         app.include_router(extras_router)
+        app.include_router(insights_router)
         app.mount("/static", StaticFiles(directory=STATIC), name="static")
         if s.auth == "oidc":
             from .oidc import make_router

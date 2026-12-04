@@ -33,7 +33,14 @@ class Automation:
 
     # -- every automated run goes through the same pre-run check as the UI --------
     def _create(self, pipeline: dict, **kw) -> dict:
-        run = self.engine.create_run(pipeline, **kw)
+        from .budget import BudgetExceeded
+        try:
+            run = self.engine.create_run(pipeline, **kw)
+        except BudgetExceeded as exc:  # record it, so people see why nothing ran
+            run = self.engine.create_run(pipeline, check_budget=False, **kw)
+            self.engine.finish(run["id"], status="failed", error=f"Not launched: {exc}")
+            self.engine.patch_run(run["id"], {"phase": "over-budget"})
+            return run
         try:
             meta = asyncio.run(fetch_metadata(self.store, self.s.repos_dir, pipeline, run.get("revision", "")))
             report = validate_launch(meta=meta, params=run.get("params", {}), profile=run.get("profile", ""),
@@ -199,5 +206,7 @@ class Automation:
         now = time.time()
         out = {"schedules": self.run_schedules(now), "triggers": self.run_triggers(now)}
         self.engine.reconcile()
+        from .budget import enforce
+        out["budget"] = enforce(self.engine)
         out["dispatched"] = self.engine.dispatch()
         return out

@@ -539,3 +539,14 @@ dl.facts.wide { grid-template-columns: 200px 1fr; }
   .dag-wrap { height: 56vh; }
   .bar-row { grid-template-columns: 100px 1fr 56px; }
 }
+
+/* run comparison, notices above a run */
+.notices { display: grid; gap: 8px; margin-bottom: 14px; } .notices .notice { margin: 0; }
+.cmp .card { margin-bottom: 16px; } .cmp .card h2 { margin-top: 0; }
+.cmp-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.cmp-run { display: grid; gap: 6px; color: var(--ink); position: relative; padding-right: 44px; }
+.cmp-run:hover { text-decoration: none; border-color: var(--accent); }
+.cmp-side { position: absolute; top: 14px; right: 16px; font-weight: 700; color: var(--ink-3); }
+.delta { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
+.delta.up { color: var(--failed); } .delta.down { color: var(--done); }
+label.radio { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; }

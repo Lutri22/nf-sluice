@@ -28,6 +28,11 @@ The first public release.
 - A step-by-step guide for setting nf-sluice up by hand in an existing or corporate project: [docs/deploy-gcp-corporate.md](docs/deploy-gcp-corporate.md).
 
 - **HPC clusters:** SLURM, LSF, SGE, PBS and the other schedulers Nextflow supports (`SLUICE_EXECUTOR`), with queue, account options and queue size. Dollar estimates are off there by default; the run view shows CPU hours and right-sizing still works. See [docs/deploy-hpc.md](docs/deploy-hpc.md).
+- **Results browser** in each run: browse the output folder, preview tables and logs, download files, and open MultiQC reports (sandboxed).
+- **Run comparison**: two runs side by side, with differing settings and parameters, and per-process time and memory changes.
+- **Budget limits** per run and per calendar month, set by admins: warn, or stop runs and hold launches. Scheduled and triggered runs that are held show why.
+- **Spot VMs**: tasks whose spot VM is reclaimed are retried (`google.batch.maxSpotAttempts`, default 3 here; Nextflow's own default is 0). A run that still fails that way is resumed once on standard VMs, and any run can be resumed on standard VMs by hand.
+- The demo's simulated runs now write an nf-core-style results folder.
 - **Single sign-on with OpenID Connect** (`SLUICE_AUTH=oidc`): Keycloak, Microsoft Entra ID, Okta, Google and other providers, with PKCE, signed HTTP-only sessions and optional group-based roles.
 
 ### Fixed

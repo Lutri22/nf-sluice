@@ -122,6 +122,9 @@ class Settings:
     git_credentials: list[Credential] = field(default_factory=list)
     # Batch VMs without public IPs (needs Cloud NAT or Private Google Access on the subnet)
     batch_private_ip: bool = False
+    # Spot VMs: retries on spot before giving up, then one resume on standard VMs
+    spot_attempts: int = 3
+    spot_fallback: bool = True
     # HPC schedulers (SLUICE_EXECUTOR=slurm, lsf, sge, pbs, pbspro, …)
     hpc_queue: str = ""              # Nextflow process.queue (partition / queue)
     hpc_cluster_options: str = ""    # process.clusterOptions, e.g. --account=genomics
@@ -219,6 +222,8 @@ def load_settings() -> Settings:
         smtp_tls=_bool("SLUICE_SMTP_TLS", True),
         allowed_hosts=[h.lower() for h in _list("SLUICE_ALLOWED_HOSTS")],
         batch_private_ip=_bool("SLUICE_BATCH_PRIVATE_IP", False),
+        spot_attempts=int(_env("SLUICE_SPOT_ATTEMPTS", "3") or 0),
+        spot_fallback=_bool("SLUICE_SPOT_FALLBACK", True),
         hpc_queue=_env("SLUICE_HPC_QUEUE"),
         hpc_cluster_options=_env("SLUICE_HPC_CLUSTER_OPTIONS"),
         hpc_queue_size=int(_env("SLUICE_HPC_QUEUE_SIZE", "0") or 0),

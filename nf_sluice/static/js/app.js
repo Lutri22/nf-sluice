@@ -6,6 +6,7 @@ import * as composer from "./views/composer.js";
 import * as pipelines from "./views/pipelines.js";
 import * as automations from "./views/automations.js";
 import * as settings from "./views/settings.js";
+import * as compare from "./views/compare.js";
 
 export const session = { me: null, pipelines: [] };
 
@@ -17,6 +18,7 @@ const routes = [
   [/^\/pipelines(?:\/([\w-]+))?(?:\/(\w+))?$/, pipelines, "pipelines"],
   [/^\/automations\/?$/, automations, "automations"],
   [/^\/settings(?:\/(\w+))?$/, settings, "settings"],
+  [/^\/compare\/([\w-]+)\/([\w-]+)$/, compare, "runs"],
 ];
 
 let current = null, currentView = null;

@@ -59,6 +59,13 @@ class TuningApplyIn(BaseModel):
 class ResumeIn(BaseModel):
     params: dict[str, Any] | None = None
     profile: str | None = None
+    spot: bool | None = None          # e.g. False: resume on standard VMs after spot reclaims
+
+
+class BudgetIn(BaseModel):
+    run_limit: float = Field(0, ge=0)        # USD per run; 0 = no limit
+    monthly_limit: float = Field(0, ge=0)    # USD per calendar month; 0 = no limit
+    action: str = Field("warn", pattern="^(warn|stop)$")
 
 
 class ScheduleIn(BaseModel):

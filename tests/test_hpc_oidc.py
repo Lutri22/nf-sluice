@@ -31,7 +31,7 @@ def test_slurm_config_and_no_cloud_settings(tmp_path, monkeypatch):
                SLUICE_HPC_CLUSTER_OPTIONS="--account=lab-123 --qos=normal", SLUICE_HPC_QUEUE_SIZE="200",
                SLUICE_WORK_DIR="/scratch/nf-sluice/work")
     ctx.store.set("pipelines", "p", {"name": "x", "repo": "nf-core/rnaseq"})
-    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={}, user="a@uni.edu")
+    run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={}, user="a@example.org")
     cfg = ctx.engine.build_config(ctx.store.get("runs", run["id"]), None)
     assert "process.executor = 'slurm'" in cfg
     assert "process.queue = 'genomics'" in cfg
@@ -130,7 +130,7 @@ def sign_in(prov, client, **claims):
     assert q["code_challenge_method"] == "S256" and q["client_id"] == "nf-sluice" and "openid" in q["scope"]
     prov.expect["challenge"] = q["code_challenge"]
     prov.claims = {"iss": prov.issuer, "aud": "nf-sluice", "exp": time.time() + 300, "nonce": q["nonce"],
-                   "email": "Alice@Uni.edu", "email_verified": True, **claims}
+                   "email": "Alice@Example.org", "email_verified": True, **claims}
     return client.get(f"/auth/callback?code=good-code&state={q['state']}"), q
 
 
@@ -143,7 +143,7 @@ def test_sign_in_flow_sets_a_session_and_maps_groups_to_roles(oidc):
     r, _ = sign_in(prov, client, groups=["genomics-admins", "everyone"])
     assert r.status_code == 302 and r.headers["location"] == "/#/runs"
     me = client.get("/api/me").json()
-    assert me["email"] == "alice@uni.edu" and me["role"] == "admin" and me["config"]["auth"] == "oidc"
+    assert me["email"] == "alice@example.org" and me["role"] == "admin" and me["config"]["auth"] == "oidc"
     assert client.get("/").status_code == 200
     # the session cookie is HTTP-only and keeps only the groups that matter
     cookie = [h for h in r.headers.get_list("set-cookie") if h.startswith(SESSION_COOKIE)][0]
@@ -179,11 +179,11 @@ def test_tampered_state_or_session_is_refused(oidc):
     assert client.get("/auth/callback?code=good-code&state=forged").status_code == 400
     assert client.get(f"/auth/callback?error=access_denied&state={q['state']}").status_code == 403
     # a session signed with another key, or an expired one, is not accepted
-    client.cookies.set(SESSION_COOKIE, sign("y" * 40, {"email": "mallory@uni.edu", "exp": time.time() + 600}))
+    client.cookies.set(SESSION_COOKIE, sign("y" * 40, {"email": "mallory@example.org", "exp": time.time() + 600}))
     assert client.get("/api/me").status_code == 401
-    client.cookies.set(SESSION_COOKIE, sign(SECRET, {"email": "alice@uni.edu", "exp": time.time() - 1}))
+    client.cookies.set(SESSION_COOKIE, sign(SECRET, {"email": "alice@example.org", "exp": time.time() - 1}))
     assert client.get("/api/me").status_code == 401
-    client.cookies.set(SESSION_COOKIE, sign(SECRET, {"email": "bob@uni.edu", "exp": time.time() + 600}))
+    client.cookies.set(SESSION_COOKIE, sign(SECRET, {"email": "bob@example.org", "exp": time.time() + 600}))
     assert client.get("/api/me").json()["role"] == "viewer"
 
 
@@ -193,19 +193,19 @@ def test_no_open_redirect_after_sign_in(oidc):
     q = {k: v[0] for k, v in parse_qs(urlsplit(r.headers["location"]).query).items()}
     prov.expect["challenge"] = q["code_challenge"]
     prov.claims = {"iss": prov.issuer, "aud": "nf-sluice", "exp": time.time() + 300, "nonce": q["nonce"],
-                   "email": "alice@uni.edu"}
+                   "email": "alice@example.org"}
     r = client.get(f"/auth/callback?code=good-code&state={q['state']}")
     assert r.status_code == 302 and r.headers["location"] == "/"
 
 
 def test_oidc_settings_are_checked_at_start_up(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="SLUICE_OIDC_ISSUER"):
-        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_PUBLIC_URL="https://sluice.uni.edu")
+        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_PUBLIC_URL="https://sluice.example.org")
     with pytest.raises(RuntimeError, match="at least 32"):
-        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_OIDC_ISSUER="https://sso.uni.edu/realms/x",
-             SLUICE_OIDC_CLIENT_ID="c", SLUICE_SESSION_SECRET="short", SLUICE_PUBLIC_URL="https://sluice.uni.edu")
+        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_OIDC_ISSUER="https://sso.example.org/realms/x",
+             SLUICE_OIDC_CLIENT_ID="c", SLUICE_SESSION_SECRET="short", SLUICE_PUBLIC_URL="https://sluice.example.org")
     with pytest.raises(RuntimeError, match="https"):
-        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_OIDC_ISSUER="http://sso.uni.edu",
-             SLUICE_OIDC_CLIENT_ID="c", SLUICE_SESSION_SECRET=SECRET, SLUICE_PUBLIC_URL="https://sluice.uni.edu")
+        _ctx(tmp_path, monkeypatch, SLUICE_AUTH="oidc", SLUICE_OIDC_ISSUER="http://sso.example.org",
+             SLUICE_OIDC_CLIENT_ID="c", SLUICE_SESSION_SECRET=SECRET, SLUICE_PUBLIC_URL="https://sluice.example.org")
     with pytest.raises(RuntimeError, match="none, iap or oidc"):
         _ctx(tmp_path, monkeypatch, SLUICE_AUTH="ldap")

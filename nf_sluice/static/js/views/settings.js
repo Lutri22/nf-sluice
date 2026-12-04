@@ -63,7 +63,7 @@ export async function mount(root, { args }) {
           ${n.email_configured ? "" : html`<div class="notice warn">${ic("info")}<p>Email needs an SMTP server. Set SLUICE_SMTP_HOST, SLUICE_SMTP_USER, SLUICE_SMTP_PASSWORD and SLUICE_SMTP_FROM, then restart.</p></div>`}
           <label class="switch"><input type="checkbox" id="n-email" ${n.email_enabled ? "checked" : ""}><span></span>Send emails</label>
           <label class="switch"><input type="checkbox" id="n-launcher" ${n.notify_launcher ? "checked" : ""}><span></span>Email the person who launched the run</label>
-          <div class="field mt"><label for="n-rcpt">Always email</label><input id="n-rcpt" value="${n.recipients.join(", ")}" placeholder="bioinfo-team@lab.org"></div>
+          <div class="field mt"><label for="n-rcpt">Always email</label><input id="n-rcpt" value="${n.recipients.join(", ")}" placeholder="bioinfo-team@example.org"></div>
           <p class="hint">People can also tick “Email me when it finishes” when they launch.</p></fieldset>
         ${!n.public_url ? html`<div class="notice warn">${ic("info")}<p>Set SLUICE_PUBLIC_URL so messages can link to the run.</p></div>` : ""}
         <div class="form-foot"><button type="button" id="n-test">${ic("bell", { size: 16 })} Send a test</button><span class="spacer"></span><button class="primary">Save</button></div>
@@ -94,7 +94,7 @@ export async function mount(root, { args }) {
       <div class="card flush">${users.length ? html`<div class="people">${users.map((u) => html`<div class="person"><span class="avatar">${initials(u.email)}</span><span class="grow"><b>${u.email}</b><small class="faint">Last seen ${ago(u.last_seen)}</small></span>
         <select data-email="${u.email}" aria-label="Role for ${u.email}">${["viewer", "operator", "admin"].map((r) => html`<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`)}</select></div>`)}</div>`
         : html`<div class="empty-block"><p class="muted">People appear here after they first sign in.</p></div>`}
-        <form id="add" class="add-person"><input id="add-email" placeholder="name@lab.org" aria-label="Email"><select id="add-role" aria-label="Role"><option>operator</option><option>viewer</option><option>admin</option></select><button>${ic("plus", { size: 16 })} Add</button></form></div>
+        <form id="add" class="add-person"><input id="add-email" placeholder="name@example.org" aria-label="Email"><select id="add-role" aria-label="Role"><option>operator</option><option>viewer</option><option>admin</option></select><button>${ic("plus", { size: 16 })} Add</button></form></div>
       <dl class="role-help">${Object.entries(ROLE_HELP).map(([r, h]) => html`<dt>${r}</dt><dd>${h}</dd>`)}</dl>`);
     const setRole = async (email, role) => { try { await api(`/api/users/${encodeURIComponent(email)}`, { method: "PUT", body: { role } }); toast(`${email} is now ${role}`); } catch (e) { toast(e.message, "error"); } };
     $$("[data-email]", body).forEach((s) => s.onchange = () => setRole(s.dataset.email, s.value));

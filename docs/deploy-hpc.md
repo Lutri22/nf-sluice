@@ -66,16 +66,16 @@ Leave `SLUICE_AUTH` unset, so there is no sign-in and the app answers on localho
 ```bash
 nf-sluice serve --env-file ~/nf-sluice/.env
 # from your laptop:
-ssh -L 8080:localhost:8080 submit-node.uni.edu     # then open http://localhost:8080
+ssh -L 8080:localhost:8080 submit-node.example.org     # then open http://localhost:8080
 ```
 
 ### A team: single sign-on behind HTTPS
 
-1. **Register nf-sluice with your identity provider** as a web application (a confidential OIDC client). Use the redirect URI **`https://nf-sluice.uni.edu/auth/callback`**, and note the client ID and secret.
+1. **Register nf-sluice with your identity provider** as a web application (a confidential OIDC client). Use the redirect URI **`https://nf-sluice.example.org/auth/callback`**, and note the client ID and secret.
 
    | Provider | `SLUICE_OIDC_ISSUER` | Notes |
    |---|---|---|
-   | Keycloak | `https://sso.uni.edu/realms/REALM` | Add a *groups* mapper if you want group-based roles |
+   | Keycloak | `https://sso.example.org/realms/REALM` | Add a *groups* mapper if you want group-based roles |
    | Microsoft Entra ID | `https://login.microsoftonline.com/TENANT_ID/v2.0` | Add the optional `email` claim, or set `SLUICE_OIDC_EMAIL_CLAIM=preferred_username`. Groups are sent as IDs |
    | Okta | `https://YOUR_ORG.okta.com` (or a custom authorization server) | |
    | Google | `https://accounts.google.com` | Restrict to your domain with `SLUICE_ALLOWED_DOMAINS` |
@@ -84,12 +84,12 @@ ssh -L 8080:localhost:8080 submit-node.uni.edu     # then open http://localhost:
 
    ```bash
    SLUICE_AUTH=oidc
-   SLUICE_PUBLIC_URL=https://nf-sluice.uni.edu
-   SLUICE_OIDC_ISSUER=https://sso.uni.edu/realms/research
+   SLUICE_PUBLIC_URL=https://nf-sluice.example.org
+   SLUICE_OIDC_ISSUER=https://sso.example.org/realms/research
    SLUICE_OIDC_CLIENT_ID=nf-sluice
    SLUICE_OIDC_CLIENT_SECRET_FILE=/home/nfsluice/nf-sluice/oidc-secret      # chmod 600
    SLUICE_SESSION_SECRET_FILE=/home/nfsluice/nf-sluice/session-secret       # openssl rand -hex 32 > …; chmod 600
-   SLUICE_ADMINS=alice@uni.edu
+   SLUICE_ADMINS=alice@example.org
    SLUICE_DEFAULT_ROLE=viewer
    # optional: roles from groups in the ID token
    SLUICE_OIDC_GROUPS_CLAIM=groups
@@ -104,7 +104,7 @@ ssh -L 8080:localhost:8080 submit-node.uni.edu     # then open http://localhost:
    ```nginx
    server {
      listen 443 ssl;
-     server_name nf-sluice.uni.edu;
+     server_name nf-sluice.example.org;
      # ssl_certificate …; ssl_certificate_key …;
      location / {
        proxy_pass http://127.0.0.1:8080;

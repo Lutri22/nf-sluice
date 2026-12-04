@@ -4,7 +4,7 @@
 # bucket triggers. Safe to re-run: existing resources are kept.
 #
 #   PROJECT=my-proj REGION=europe-west1 BUCKET=my-proj-nextflow \
-#   DATA_BUCKETS=sequencer-output,reference-data ACCESS=group:bioinfo@lab.org \
+#   DATA_BUCKETS=sequencer-output,reference-data ACCESS=group:bioinfo@example.org \
 #   ./deploy/gcp/deploy.sh
 #
 # In a project that already has other workloads, everything it creates is named after
@@ -29,7 +29,7 @@ BATCH_NETWORK="${BATCH_NETWORK:-}"; BATCH_SUBNETWORK="${BATCH_SUBNETWORK:-}"
 BATCH_PRIVATE_IP="${BATCH_PRIVATE_IP:-false}"   # true: no public IPs on Batch VMs (needs Cloud NAT)
 DATA_BUCKETS="${DATA_BUCKETS:-}"        # comma-separated buckets people may browse / watch
 RESULTS_BUCKETS="${RESULTS_BUCKETS:-}"  # comma-separated buckets pipelines write results to
-ACCESS="${ACCESS:-}"                    # e.g. group:bioinfo@lab.org or user:me@lab.org
+ACCESS="${ACCESS:-}"                    # e.g. group:bioinfo@example.org or user:me@example.org
 ADMINS="${ADMINS:-}"                    # comma-separated admin emails
 NXF_VER="${NXF_VER:-25.10.0}"
 SCM_SECRET="${SCM_SECRET:-}"            # Secret Manager secret holding a GitHub token (private repos)

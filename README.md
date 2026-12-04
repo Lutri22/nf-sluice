@@ -33,7 +33,7 @@
 
 nf-sluice is a self-hosted web console for Nextflow. Add any pipeline from Git (nf-core or your own). nf-sluice reads its `nextflow_schema.json` and builds the launch form. Before anything is billed, it checks your parameters and samplesheet against the pipeline's own schemas. You can then watch the run live, see why a task failed, and resume it in one click.
 
-It is built for small bioinformatics teams who run Nextflow on Google Batch and want a shared, friendly front end without operating a platform.
+It is built for small bioinformatics teams who run Nextflow on Google Batch or an HPC cluster and want a shared, friendly front end without operating a platform.
 
 ## Quick start
 
@@ -108,7 +108,7 @@ Open <http://127.0.0.1:8080>, then:
 
 <img src="docs/images/mobile-run.png" alt="Phone layout of a failed run" width="260" align="right">
 
-- **Google sign-in** through Identity-Aware Proxy, with *viewer*, *operator* and *admin* roles and an audit log.
+- **Sign-in** with Google through Identity-Aware Proxy, or your organisation's single sign-on through OpenID Connect, with *viewer*, *operator* and *admin* roles and an audit log.
 - **A fast app, not a dashboard**: a ⌘K / Ctrl K command palette, keyboard shortcuts (`N`, `J`/`K`, `G` then `R`/`P`/`A`/`S`) and a phone layout with a bottom tab bar.
 - **A REST API** for everything the UI does, documented at `/docs`.
 
@@ -153,7 +153,7 @@ This uses the VM's `nextflow`, its service account and your current Google Batch
 ```bash
 PROJECT=my-proj REGION=europe-west1 BUCKET=my-proj-nextflow \
 DATA_BUCKETS=sequencer-output,reference-data RESULTS_BUCKETS=my-results \
-ACCESS=group:bioinfo@lab.org ADMINS=me@lab.org \
+ACCESS=group:bioinfo@example.org ADMINS=me@example.org \
 ./deploy/gcp/deploy.sh
 ```
 
@@ -241,7 +241,7 @@ CI runs the suite on Python 3.11, 3.12 and 3.13 for every push and pull request,
 
 To publish a version, see [RELEASING.md](RELEASING.md).
 
-The README screenshots come from the demo. To refresh them after a UI change, use [`devtools/screenshots`](devtools/screenshots): `seed.py` fills a demo server with runs and automations, and `capture.py` takes the pictures with Playwright.
+The README screenshots come from the demo. To refresh them after a UI change, use [`devtools/screenshots`](devtools/screenshots): `seed.py` fills a demo server with runs and automations, `capture.py` takes the pictures with Playwright, and `gif.py` records the animation at the top.
 
 ## Limitations and roadmap
 
@@ -253,7 +253,7 @@ The README screenshots come from the demo. To refresh them after a UI change, us
 
 ## Security
 
-With `SLUICE_AUTH=none` (the local default), anyone who can reach the port can launch runs, and runs start paid cloud resources. Keep it bound to `127.0.0.1` and reach it through an SSH tunnel. Use `SLUICE_AUTH=iap` for anything shared.
+With `SLUICE_AUTH=none` (the local default), anyone who can reach the port can launch runs, and runs start paid cloud resources. Keep it bound to `127.0.0.1` and reach it through an SSH tunnel. Use `SLUICE_AUTH=iap` or `SLUICE_AUTH=oidc` for anything shared.
 
 Without sign-in, nf-sluice only answers requests addressed to `localhost`, so a web page can't reach it through DNS rebinding. In every mode it refuses cross-origin writes, and it serves pipeline-generated HTML reports in a sandbox. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

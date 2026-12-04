@@ -73,7 +73,7 @@ class Settings:
     host: str
     port: int
     ingest_url: str              # base URL head jobs call back to
-    auth: str                    # none | iap
+    auth: str                    # none | iap | oidc
     iap_audience: str
     admins: list[str]
     default_role: str

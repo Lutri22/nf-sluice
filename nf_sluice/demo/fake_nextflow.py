@@ -165,6 +165,10 @@ def main(argv):
     signal.signal(signal.SIGTERM, _sig)
     speed = float(os.environ.get("FAKE_NF_SPEED", "1"))
     url = arg(args, "-with-weblog")
+    if not url and arg(args, "-c") and Path(arg(args, "-c")).is_file():
+        import re as _re
+        m = _re.search(r"weblog\s*\{[^}]*url\s*=\s*'([^']+)'", Path(arg(args, "-c")).read_text())
+        url = m.group(1) if m else None
     name = arg(args, "-name", "fake-run")
     resume = arg(args, "-resume")
     params = json.loads(Path(arg(args, "-params-file")).read_text()) if arg(args, "-params-file") else {}

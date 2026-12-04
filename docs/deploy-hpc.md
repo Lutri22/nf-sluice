@@ -158,6 +158,7 @@ Restarting nf-sluice doesn't stop running pipelines: each Nextflow head process 
 | Symptom | Likely cause |
 |---|---|
 | Runs fail at once with *The head job failed before Nextflow could finish* | `SLUICE_NEXTFLOW_BIN` is wrong, or Java isn't on the service user's `PATH` |
+| Every run fails at start with a plugin download error | Compute nodes or the login node have no internet: install the plugin once with `nextflow plugin install nf-weblog` where there is, using the same `NXF_HOME` |
 | Tasks stay *submitted* | Wrong queue or account: check `SLUICE_HPC_QUEUE` and `SLUICE_HPC_CLUSTER_OPTIONS`, and the job's `.command.log` |
 | Tasks fail with "file not found" for their inputs | The work directory or data isn't on a filesystem the compute nodes can see |
 | Sign-in loops back to the provider | `SLUICE_PUBLIC_URL` doesn't match the address people use, or the proxy doesn't pass `X-Forwarded-Proto` |

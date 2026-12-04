@@ -136,6 +136,16 @@ def put_file(local: Path, dest_dir: str, name: str | None = None) -> None:
 
 
 # -- weblog forwarder --------------------------------------------------------------
+
+def weblog_config(url: str) -> str:
+    """Nextflow config that sends task events to `url`. Nextflow 26.10 removed -with-weblog in favour
+    of the nf-weblog plugin; this works from 25.10 on. Plugins listed here are added to the
+    pipeline's own (nf-schema and the like), not swapped for them."""
+    return ("\n// nf-sluice: live run and task events\n"
+            "plugins { id 'nf-weblog' }\n"
+            f"weblog {{ enabled = true; url = '{url}' }}\n")
+
+
 EVENTS: queue.Queue = queue.Queue()
 
 
@@ -228,7 +238,6 @@ def main() -> int:
     bundle = api("/bundle")
     runs_dir = bundle["runs_uri"]
     (WORK / "params.json").write_text(json.dumps(bundle["params"], indent=2))
-    (WORK / "sluice.config").write_text(bundle["config"])
     env = {**os.environ, "NXF_ANSI_LOG": "false", **bundle.get("env", {})}
     if SCM_TOKEN and bundle.get("scm"):  # this run's private repository (GitHub, GitLab, ...)
         from scm import nextflow_scm_file  # scm.py sits next to this file, also in the head image
@@ -241,6 +250,7 @@ def main() -> int:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Weblog)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     weblog_url = f"http://127.0.0.1:{server.server_address[1]}/"
+    (WORK / "sluice.config").write_text(bundle["config"] + weblog_config(weblog_url))
     stop = threading.Event()
     forwarder = threading.Thread(target=_forward_loop, args=(stop,), daemon=True)
     forwarder.start()
@@ -273,7 +283,7 @@ def main() -> int:
         threading.Thread(target=_preview, args=(repo, common, env), daemon=True).start()
 
     cmd = [NEXTFLOW, "-log", str(WORK / "nextflow.log"), "run", repo, *common,
-           "-name", bundle["run_name"], "-with-weblog", weblog_url,
+           "-name", bundle["run_name"],
            "-with-report", "report.html", "-with-timeline", "timeline.html",
            "-with-trace", "trace.txt", "-with-dag", "dag.mmd"]
     if bundle.get("resume_session"):

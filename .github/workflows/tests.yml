@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nextflow: ["25.10.0"]
+        nextflow: ["25.10.0", "26.10.7"]
     env:
       NXF_VER: ${{ matrix.nextflow }}
       NXF_ANSI_LOG: "false"

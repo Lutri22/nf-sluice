@@ -37,7 +37,7 @@ It is built for small bioinformatics teams who run Nextflow on Google Batch and 
 
 ## Quick start
 
-Try the whole app in two minutes. The demo uses a simulated Nextflow, so you don't need Java, Docker or a cloud account. You need Python 3.11 or newer, Git, and Linux or macOS (on Windows, use WSL).
+Try the whole app in two minutes. The demo uses a simulated Nextflow, so you don't need Java, Docker or a cloud account. You need Python 3.11 or newer, Git, and Linux or macOS (on Windows, use WSL). Real runs need Nextflow 25.10 or newer.
 
 ```bash
 pipx install nf-sluice        # or: pip install nf-sluice
@@ -169,7 +169,7 @@ In a project that already runs other things, everything it creates is named afte
 
 | Option | How |
 |---|---|
-| Private pipeline repositories | Put each read-only token in Secret Manager, then pass `GIT_CREDENTIALS='[{"prefix": "https://gitlab.acme.com/genomics/rnaseq", "secret": "git-rnaseq"}, …]'`, with one token per repository or group. For a single token: `SCM_SECRET=name`, plus `GIT_SERVER=https://gitlab.acme.com` if the server isn't GitHub |
+| Private pipeline repositories | Put each read-only token in Secret Manager, then pass `GIT_CREDENTIALS='[{"prefix": "https://gitlab.example.com/genomics/rnaseq", "secret": "git-rnaseq"}, …]'`, with one token per repository or group. For a single token: `SCM_SECRET=name`, plus `GIT_SERVER=https://gitlab.example.com` if the server isn't GitHub |
 | Existing network | `BATCH_NETWORK`, `BATCH_SUBNETWORK`, and `BATCH_PRIVATE_IP=true` for VMs without public IPs (needs Cloud NAT) |
 | Existing head-job service account | `HEAD_SA=nextflow@my-proj.iam.gserviceaccount.com` |
 | Actual billed cost | Turn on the detailed billing export to BigQuery and pass `BILLING_TABLE=project.dataset.table` |
@@ -225,7 +225,7 @@ Each pipeline can also have a default revision, profile and extra config, and ea
             └───────────────────────────────────────────────────────────┘
 ```
 
-- **The head job** ([`nf_sluice/headjob.py`](nf_sluice/headjob.py)) is the same in every mode. It fetches its launch bundle and runs `nextflow run` with `-with-weblog` pointed at a local forwarder, which batches events and adds a Google ID token. It also syncs logs, watches for cancel requests and uploads reports.
+- **The head job** ([`nf_sluice/headjob.py`](nf_sluice/headjob.py)) is the same in every mode. It fetches its launch bundle and runs `nextflow run` with the `nf-weblog` plugin pointed at a local forwarder, which batches events and adds a Google ID token. It also syncs logs, watches for cancel requests and uploads reports.
 - **Local and VM mode:** the head job is a detached subprocess that survives app restarts, state lives in SQLite, and a background loop runs schedules and triggers.
 - **Cloud mode:** the head job is a Google Batch job, state lives in Firestore, Cloud Scheduler calls `/internal/tick` every minute, and Eventarc posts bucket events.
 
@@ -260,5 +260,7 @@ Without sign-in, nf-sluice only answers requests addressed to `localhost`, so a 
 ## License and trademarks
 
 nf-sluice is released under the [MIT License](LICENSE). It is provided as is: cost figures are estimates, and you are responsible for the cloud resources it starts.
+
+Third-party software: the web interface bundles the Onest and JetBrains Mono fonts (SIL Open Font License 1.1, in `nf_sluice/static/fonts`), so it loads nothing from other sites. The head-job image includes Nextflow (Apache License 2.0) on Eclipse Temurin; Nextflow's licence is in the image at `/usr/share/doc/nextflow/COPYING`.
 
 nf-sluice is an independent project. It is not affiliated with or endorsed by Seqera, the Nextflow project, nf-core or Google. Nextflow, nf-core and Google Cloud are trademarks or names of their respective owners, used here only to describe compatibility. nf-sluice runs pipelines you choose, such as nf-core pipelines, which keep their own licences.

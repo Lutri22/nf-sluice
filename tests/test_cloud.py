@@ -85,12 +85,12 @@ def test_batch_head_job_request(cloud):
 
 def test_private_ip_and_private_git_server(cloud, monkeypatch):
     for k, v in {"SLUICE_BATCH_PRIVATE_IP": "true", "SLUICE_BATCH_SUBNETWORK": "regions/europe-west4/subnetworks/hpc",
-                 "SLUICE_GIT_SERVER": "https://gitlab.acme.org", "SLUICE_SCM_TOKEN": "glpat-SECRET"}.items():
+                 "SLUICE_GIT_SERVER": "https://gitlab.example.org", "SLUICE_SCM_TOKEN": "glpat-SECRET"}.items():
         monkeypatch.setenv(k, v)
     ctx = cloud("ingest")
     fake = FakeSession()
     ctx.executor._session = fake
-    ctx.store.set("pipelines", "p", {"name": "x", "repo": "https://gitlab.acme.org/team/x.git"})
+    ctx.store.set("pipelines", "p", {"name": "x", "repo": "https://gitlab.example.org/team/x.git"})
     run = ctx.engine.create_run(ctx.store.get("pipelines", "p"), params={"input": "gs://seq/s.csv"}, user="a@lab.org")
     ctx.engine.dispatch()
     _, _, body = fake.calls[0]

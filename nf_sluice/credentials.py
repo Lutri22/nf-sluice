@@ -2,9 +2,9 @@
 
 Configure a list in SLUICE_GIT_CREDENTIALS (JSON) or a JSON file named by SLUICE_GIT_CREDENTIALS_FILE:
 
-    [{"name": "rnaseq",   "prefix": "https://gitlab.acme.com/genomics/rnaseq",  "secret": "git-rnaseq"},
-     {"name": "genomics", "prefix": "https://gitlab.acme.com/genomics/",        "secret": "git-genomics"},
-     {"name": "chip",     "prefix": "https://github.com/acme-bio/chipseq",       "token_env": "CHIP_TOKEN"}]
+    [{"name": "rnaseq",   "prefix": "https://gitlab.example.com/genomics/rnaseq",  "secret": "git-rnaseq"},
+     {"name": "genomics", "prefix": "https://gitlab.example.com/genomics/",        "secret": "git-genomics"},
+     {"name": "chip",     "prefix": "https://github.com/example-bio/chipseq",       "token_env": "CHIP_TOKEN"}]
 
 Each pipeline uses the credential whose prefix matches its repository URL most specifically
 (whole path segments only), so a project token can sit next to a group token. Fields:
@@ -99,7 +99,7 @@ def parse(raw: str, *, legacy: dict, cloud: bool) -> list[Credential]:
         label = e.get("name") or prefix
         if not urlsplit(prefix).hostname:
             raise CredentialError(f"Git credential {label!r}: prefix must be a URL such as "
-                                  "https://gitlab.acme.com/group/project")
+                                  "https://gitlab.example.com/group/project")
         try:
             prov = provider(f"{urlsplit(prefix).scheme}://{urlsplit(prefix).netloc}",
                             e.get("platform", ""), e.get("user", ""))

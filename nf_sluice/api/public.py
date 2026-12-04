@@ -249,7 +249,7 @@ async def validate(body: ValidateIn, request: Request, user: User = Depends(view
 @router.post("/runs/track")
 def track_cli_run(body: dict, request: Request, user: User = Depends(operator)):
     """Register a run you start yourself on the command line (local/VM mode).
-    Returns the -with-weblog URL to add to your nextflow command."""
+    Returns a config snippet that sends the run's events here: save it and pass it with -c."""
     ctx = C(request)
     if ctx.settings.is_cloud:
         raise HTTPException(400, "In cloud mode launch runs from nf-sluice so they get a head job")
@@ -259,7 +259,9 @@ def track_cli_run(body: dict, request: Request, user: User = Depends(operator)):
                                      "executor": "external", "submitted_at": time.time()})
     url = f"{ctx.settings.ingest_url}/internal/weblog/{run['id']}/{run['token']}"
     return {"run": public_run(ctx.store.get("runs", run["id"])), "weblog_url": url,
-            "command": f"nextflow run {p['repo']} -with-weblog {url} ..."}
+            # same snippet as headjob.weblog_config (not imported: importing headjob reads the head job's env)
+            "config": f"plugins {{ id 'nf-weblog' }}\nweblog {{ enabled = true; url = '{url}' }}\n",
+            "command": f"nextflow run {p['repo']} -c sluice-weblog.config ..."}
 
 
 @router.get("/runs/{rid}")

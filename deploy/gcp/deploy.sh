@@ -22,7 +22,7 @@ GHCR_OWNER="${GHCR_OWNER:-lutri22}"     # where the published images live (ghcr.
 FIRESTORE_DB="${FIRESTORE_DB:-$NAME}"   # nf-sluice gets its own Firestore database, separate from yours
 PREFIX="${PREFIX:-$NAME}"               # folder inside BUCKET for nf-sluice's files
 HEAD_SA="${HEAD_SA:-}"                  # reuse an existing service account for head and task jobs
-GIT_SERVER="${GIT_SERVER:-}"            # private Git server, e.g. https://gitlab.acme.org (default GitHub)
+GIT_SERVER="${GIT_SERVER:-}"            # private Git server, e.g. https://gitlab.example.org (default GitHub)
 GIT_PLATFORM="${GIT_PLATFORM:-}"; GIT_USER="${GIT_USER:-}"
 GIT_CREDENTIALS="${GIT_CREDENTIALS:-}"  # several tokens: JSON list, see docs/deploy-gcp-corporate.md
 BATCH_NETWORK="${BATCH_NETWORK:-}"; BATCH_SUBNETWORK="${BATCH_SUBNETWORK:-}"
